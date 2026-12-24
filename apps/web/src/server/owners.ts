@@ -1,6 +1,7 @@
 import { OwnerId } from "@ballast/core"
 import { Context, Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
+import { ensureStarterCategories } from "./starter-categories.ts"
 
 /** The Owner whose data the current request works on. */
 export class CurrentOwner extends Context.Service<CurrentOwner, { readonly id: OwnerId }>()(
@@ -22,6 +23,7 @@ export const ensureDefaultOwner = Effect.gen(function* () {
   const [owner] = yield* decodeOwnerRow(yield* sql`SELECT id FROM owner WHERE is_default`).pipe(
     Effect.orDie,
   )
+  yield* ensureStarterCategories(owner.id)
   return owner.id
 })
 
@@ -31,5 +33,6 @@ export const createOwner = Effect.gen(function* () {
   const [owner] = yield* decodeOwnerRow(
     yield* sql`INSERT INTO owner DEFAULT VALUES RETURNING id`,
   ).pipe(Effect.orDie)
+  yield* ensureStarterCategories(owner.id)
   return owner.id
 })

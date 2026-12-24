@@ -1,4 +1,5 @@
 import { Data } from "effect"
+import type { CategoryId } from "./category.ts"
 import * as Money from "./money.ts"
 import type { Transaction, TransactionId } from "./transaction.ts"
 
@@ -63,12 +64,14 @@ export interface MatchSnapshot {
   readonly amount: Money.Money
   readonly description: string
   readonly notes: string | null
+  readonly categoryId: CategoryId | null
 }
 
 /**
  * Merges a confirmed Match: the imported Transaction survives with the bank's
  * date, amount and description, and the Owner's manual description joins its
- * notes. The manual Transaction's own details are returned as a snapshot.
+ * notes. The manual Transaction's Category wins when it has one. The manual
+ * Transaction's own details are returned as a snapshot.
  */
 export const mergeMatch = (
   manual: Transaction,
@@ -76,6 +79,7 @@ export const mergeMatch = (
 ): { readonly merged: Transaction; readonly snapshot: MatchSnapshot } => ({
   merged: {
     ...imported,
+    categoryId: manual.categoryId ?? imported.categoryId,
     notes: [imported.notes, manual.notes, manual.description]
       .filter((part) => part !== null)
       .join("\n"),
@@ -85,6 +89,7 @@ export const mergeMatch = (
     amount: manual.amount,
     description: manual.description,
     notes: manual.notes,
+    categoryId: manual.categoryId,
   },
 })
 

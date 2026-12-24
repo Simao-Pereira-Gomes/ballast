@@ -47,7 +47,7 @@ _Avoid_: Reimbursement, credit
 _pt-PT_: **Reembolso** · _Evitar_: Devolução, Estorno
 
 **Category**:
-A node in an editable hierarchy classifying Expenses (and Revenue) by what they are for, e.g. Housing › Rent.
+A node in an editable hierarchy classifying Expenses (and Revenue) by what they are for, e.g. Housing › Rent. Each Category is either an Expense or a Revenue Category, and subcategories share their parent's kind. A Transaction of money out takes only an Expense Category; money in takes either, so a Refund can return to the Category of its Expense.
 _Avoid_: Tag, label, bucket
 _pt-PT_: **Categoria** · _Evitar_: Etiqueta
 
