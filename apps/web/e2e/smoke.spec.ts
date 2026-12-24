@@ -406,9 +406,9 @@ test("the Owner filters the Categories by name, ignoring case and accents", asyn
   // A match keeps the Category it sits under.
   await filter.fill("FARMACIA")
   await expect(options).toHaveText(["Saúde", "Farmácia"])
-  // Subcategories are filtered too: matching a parent doesn't bring them all along.
+  // Matching a parent shows everything under it.
   await filter.fill("saude")
-  await expect(options).toHaveText(["Saúde"])
+  await expect(options).toHaveText(["Saúde", "Farmácia", "Consultas"])
 
   await filter.fill("xyz")
   await expect(options).toHaveCount(0)

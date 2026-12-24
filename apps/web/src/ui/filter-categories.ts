@@ -1,5 +1,5 @@
 import type { Category } from "@ballast/core"
-import { categoryName } from "./category-names.ts"
+import { categoryPath } from "./category-names.ts"
 
 /** Folds case and accents, so "saude" finds "Saúde". */
 const fold = (text: string) =>
@@ -9,8 +9,10 @@ const fold = (text: string) =>
     .toLowerCase()
 
 /**
- * The Categories whose own name contains the query, each with the ancestors it
- * sits under. A blank query keeps them all.
+ * The Categories whose name, or an ancestor's, contains the query, each with
+ * the ancestors it sits under. So a matching parent keeps all its
+ * subcategories, and a matching subcategory only its parents. A blank query
+ * keeps them all.
  */
 export const filterCategories = (
   categories: readonly Category[],
@@ -21,7 +23,7 @@ export const filterCategories = (
   const byId = new Map(categories.map((category) => [category.id, category]))
   const kept = new Set<Category>()
   for (const category of categories) {
-    if (!fold(categoryName(category)).includes(wanted)) continue
+    if (!fold(categoryPath(categories, category.id)).includes(wanted)) continue
     let current: Category | undefined = category
     while (current !== undefined) {
       kept.add(current)
