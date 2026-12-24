@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import {
   AccountId,
+  CategoryId,
   ImportId,
   Money,
   OwnerId,
@@ -29,6 +30,7 @@ const manual = (n: number, date: string, cents: bigint, accountId = checking): T
   source: "manual",
   importId: null,
   notes: null,
+  categoryId: null,
 })
 
 const imported = (n: number, date: string, cents: bigint, accountId = checking): Transaction => ({
@@ -119,7 +121,18 @@ describe("mergeMatch", () => {
       amount: m.amount,
       description: "coffee",
       notes: null,
+      categoryId: null,
     })
+  })
+
+  it("keeps the manual entry's Category, and the imported one's only when there's none", () => {
+    const groceries = Schema.decodeSync(CategoryId)("00000000-0000-4000-8000-0000000000c1")
+    const restaurants = Schema.decodeSync(CategoryId)("00000000-0000-4000-8000-0000000000c2")
+    const m = manual(1, "2026-09-10", -1250n)
+    const i = { ...imported(2, "2026-09-10", -1250n), categoryId: restaurants }
+
+    expect(mergeMatch({ ...m, categoryId: groceries }, i).merged.categoryId).toBe(groceries)
+    expect(mergeMatch(m, i).merged.categoryId).toBe(restaurants)
   })
 
   it("appends the manual description after notes the Owner already wrote", () => {

@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { AccountLedgerPage } from "../components/transactions/account-ledger-page.tsx"
 import { archiveAccount, changeAccount, unarchiveAccount } from "../server/functions/accounts.ts"
+import { setCategory } from "../server/functions/categories.ts"
 import { addHolding, changeHolding, removeHolding } from "../server/functions/holdings.ts"
 import { importStatement, undoImport } from "../server/functions/imports.ts"
 import {
@@ -17,11 +18,13 @@ export const Route = createFileRoute("/accounts/$accountId")({
 })
 
 function AccountLedgerRoute() {
-  const { account, transactions, holdings, imports, discrepancies } = Route.useLoaderData()
+  const { account, transactions, categories, holdings, imports, discrepancies } =
+    Route.useLoaderData()
   const router = useRouter()
   const add = useServerFn(addTransaction)
   const edit = useServerFn(editTransaction)
   const remove = useServerFn(deleteTransaction)
+  const categoriseFn = useServerFn(setCategory)
   const importFile = useServerFn(importStatement)
   const undo = useServerFn(undoImport)
   const change = useServerFn(changeAccount)
@@ -42,6 +45,7 @@ function AccountLedgerRoute() {
     <AccountLedgerPage
       account={account}
       transactions={transactions}
+      categories={categories}
       holdings={holdings}
       imports={imports}
       discrepancies={discrepancies}
@@ -54,6 +58,11 @@ function AccountLedgerRoute() {
       onDelete={async (transaction) =>
         refreshAfter(await remove({ data: { transactionId: transaction.id } }))
       }
+      onCategorise={async (transaction, categoryId) => {
+        return refreshAfter(
+          await categoriseFn({ data: { transactionId: transaction.id, categoryId } }),
+        )
+      }}
       onImport={async (file) => {
         const data = new FormData()
         data.set("accountId", account.id)

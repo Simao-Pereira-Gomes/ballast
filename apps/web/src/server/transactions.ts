@@ -1,5 +1,7 @@
 import {
   AccountId,
+  CategoryId,
+  CategoryKind,
   ImportId,
   OwnerId,
   TransactionId,
@@ -7,12 +9,14 @@ import {
   TransactionSource,
   decodeTransactionDetails,
   findDiscrepancies,
+  fitsDirection,
   normaliseDescription,
 } from "@ballast/core"
 import type { Transaction } from "@ballast/core"
 import { Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { getAccount } from "./accounts.ts"
+import { listCategories } from "./categories.ts"
 import { listCheckpoints } from "./checkpoints.ts"
 import { listHoldings } from "./holdings.ts"
 import { listImports } from "./imports.ts"
@@ -28,6 +32,7 @@ const TransactionRow = Schema.Struct({
   source: TransactionSource,
   importId: Schema.NullOr(ImportId),
   notes: Schema.NullOr(Schema.String),
+  categoryId: Schema.NullOr(CategoryId),
 })
 
 export const decodeRows = (rows: unknown) =>
@@ -44,9 +49,10 @@ export const decodeRows = (rows: unknown) =>
 
 /** Postgres would hand back a `date` as a JS Date, so it's read as ISO text. */
 export const columns = `id, owner_id AS "ownerId", account_id AS "accountId", date::text AS date,
-  amount_cents::text AS "amountCents", description, source, import_id AS "importId", notes`
+  amount_cents::text AS "amountCents", description, source, import_id AS "importId", notes,
+  category_id AS "categoryId"`
 
-const asTransactionId = (transactionId: string) =>
+export const asTransactionId = (transactionId: string) =>
   Effect.fromOption(Schema.decodeUnknownOption(TransactionId)(transactionId)).pipe(
     Effect.mapError(() => new TransactionNotFound({ transactionId })),
   )
@@ -86,26 +92,47 @@ export const addManualTransaction = (ownerId: OwnerId, accountId: string, input:
 
 /**
  * Replaces the date, amount, direction and description of one of the
- * Owner's manual Transactions. Imported Transactions can't be edited this way.
+ * Owner's manual Transactions. Imported Transactions can't be edited this way. A Category the new direction
+ * doesn't fit is cleared.
  */
 export const editManualTransaction = (ownerId: OwnerId, transactionId: string, input: unknown) =>
   Effect.gen(function* () {
     const details = yield* Effect.fromResult(decodeTransactionDetails(input))
     const id = yield* asTransactionId(transactionId)
     const sql = yield* SqlClient
-    const rows = yield* decodeRows(
-      yield* sql`
-        UPDATE transaction
-        SET date = ${details.date.toString()},
-            amount_cents = ${details.amount.cents.toString()},
-            description = ${details.description},
-            description_key = ${normaliseDescription(details.description)},
-            updated_at = now()
-        WHERE owner_id = ${ownerId} AND id = ${id} AND source = 'manual'
-        RETURNING ${sql.literal(columns)}
-      `,
-    )
-    return yield* affected(transactionId, rows)
+    return yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          // Lock first and read the Category afterwards: a join in the locking
+          // statement would miss one set while it waited for the lock.
+          yield* sql`
+            SELECT id FROM transaction WHERE owner_id = ${ownerId} AND id = ${id} FOR UPDATE
+          `
+          const [current] = yield* sql<{ kind: string }>`
+            SELECT c.kind FROM transaction t
+            JOIN category c ON c.owner_id = t.owner_id AND c.id = t.category_id
+            WHERE t.owner_id = ${ownerId} AND t.id = ${id}
+          `
+          const keepsCategory =
+            current === undefined ||
+            fitsDirection(Schema.decodeUnknownSync(CategoryKind)(current.kind), details.amount)
+          const rows = yield* decodeRows(
+            yield* sql`
+              UPDATE transaction
+              SET date = ${details.date.toString()},
+                  amount_cents = ${details.amount.cents.toString()},
+                  description = ${details.description},
+                  description_key = ${normaliseDescription(details.description)},
+                  category_id = CASE WHEN ${keepsCategory}::boolean THEN category_id END,
+                  updated_at = now()
+              WHERE owner_id = ${ownerId} AND id = ${id} AND source = 'manual'
+              RETURNING ${sql.literal(columns)}
+            `,
+          )
+          return yield* affected(transactionId, rows)
+        }),
+      )
+      .pipe(Effect.catchTag("SqlError", Effect.die))
   })
 
 /**
@@ -150,13 +177,14 @@ export const accountLedgerOfCurrentOwner = (accountId: string) =>
     const owner = yield* CurrentOwner
     const account = yield* getAccount(owner.id, accountId)
     const transactions = yield* listTransactions(owner.id, account.id)
+    const categories = yield* listCategories(owner.id)
     const holdings = yield* listHoldings(owner.id, account.id)
     const imports = yield* listImports(owner.id, account.id)
     const discrepancies = findDiscrepancies(
       yield* listCheckpoints(owner.id, account.id),
       transactions,
     )
-    return { account, transactions, holdings, imports, discrepancies }
+    return { account, transactions, categories, holdings, imports, discrepancies }
   })
 
 export const addManualTransactionForCurrentOwner = (accountId: string, input: unknown) =>

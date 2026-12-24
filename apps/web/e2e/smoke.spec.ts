@@ -325,3 +325,62 @@ test("the Owner finds the Import history and undoes an Import", async ({ page })
   await expect(page.getByText("Import history")).toBeHidden()
   await expect(page.getByText("No Transactions yet")).toBeVisible()
 })
+
+test("the Owner categorises a Transaction from its row, in either language", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open Account" }).click()
+  const accountDialog = page.getByRole("dialog", { name: "Open an Account" })
+  await accountDialog.getByLabel("Name").fill("Wallet cash")
+  await accountDialog.getByRole("radio", { name: /Operating Cash/ }).check()
+  await accountDialog.getByRole("button", { name: "Open Account" }).click()
+  await page.getByRole("link", { name: /Wallet cash/ }).click()
+
+  await page.getByRole("button", { name: "Add Transaction" }).first().click()
+  const add = page.getByRole("dialog", { name: "Add a Transaction" })
+  await add.getByLabel("Amount").fill("18")
+  await add.getByLabel("Description").fill("Dinner out")
+  await add.getByRole("button", { name: "Save" }).click()
+  await expect(add).toBeHidden()
+
+  const ledger = page.getByRole("region", { name: "Transactions on this Account" })
+  const chip = ledger.getByRole("button", { name: "Add Category" })
+  await chip.click()
+  const picker = page.getByRole("dialog", { name: "Choose a Category" })
+  // Money out can only be an Expense.
+  await expect(picker.getByRole("button", { name: "Salary" })).toBeHidden()
+  await picker.getByRole("button", { name: "Restaurants" }).click()
+  await expect(picker).toBeHidden()
+
+  const category = ledger.getByRole("button", { name: /Restaurants/ })
+  await expect(category).toHaveText("Food › Restaurants · Non-essential")
+  await expect(category).toBeFocused()
+
+  await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
+  await page.reload()
+  await expect(page.getByText("Alimentação › Restaurantes · Não essencial")).toBeVisible()
+
+  await page.getByText("Alimentação › Restaurantes").click()
+  await page.getByRole("button", { name: "Retirar a Categoria" }).click()
+  await expect(page.getByRole("button", { name: "Escolher Categoria" })).toBeVisible()
+})
+
+test("the Owner is told when a Category could not be saved", async ({ page, context }) => {
+  await page.goto("/")
+  await page.getByRole("link", { name: /Wallet cash/ }).click()
+  await page.getByRole("button", { name: "Add Category" }).click()
+  const picker = page.getByRole("dialog", { name: "Choose a Category" })
+
+  const otherTab = await context.newPage()
+  await otherTab.goto(page.url())
+  await otherTab.getByRole("button", { name: /^Dinner out/ }).click()
+  await otherTab.getByRole("button", { name: "Delete" }).click()
+  await otherTab.getByRole("button", { name: "Delete for good" }).click()
+  await expect(otherTab.getByRole("button", { name: /^Dinner out/ })).toBeHidden()
+
+  await picker.getByRole("button", { name: "Restaurants" }).click()
+
+  await expect(picker).toBeHidden()
+  await expect(page.getByRole("status")).toHaveText(
+    "The Transaction had changed or been deleted, so the Category was not saved.",
+  )
+})

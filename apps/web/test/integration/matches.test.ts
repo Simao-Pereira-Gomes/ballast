@@ -4,6 +4,7 @@ import { layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { expect } from "vitest"
 import { createAccount } from "../../src/server/accounts.ts"
+import { categorise, listCategories } from "../../src/server/categories.ts"
 import { listCheckpoints } from "../../src/server/checkpoints.ts"
 import { importStatement, undoImport } from "../../src/server/imports.ts"
 import { confirmMatch, listMatchSuggestions, rejectMatch } from "../../src/server/matches.ts"
@@ -270,6 +271,27 @@ layer(TestDatabase)("Matches", (it) => {
       expect((yield* Effect.flip(rejectMatch(owner, "nope", "also-nope")))._tag).toBe(
         "MatchNotFound",
       )
+    }),
+  )
+
+  it.effect("keeps the manual entry's Category, and restores it when the Import is undone", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      const { account, bank, importId } = yield* importedAccount(owner)
+      const manual = yield* enterManually(owner, account.id, bank)
+      const categories = yield* listCategories(owner)
+      // Fits whichever direction the bank line has.
+      const category = categories.find((c) => c.starterKey === "other_expenses")?.id ?? null
+      expect(category).not.toBeNull()
+      yield* categorise(owner, manual.id, category)
+
+      yield* confirmMatch(owner, manual.id, bank.id)
+      const merged = (yield* listTransactions(owner, account.id)).find((t) => t.id === bank.id)
+      expect(merged?.categoryId).toBe(category)
+
+      yield* undoImport(owner, importId)
+      const restored = yield* listTransactions(owner, account.id)
+      expect(restored.map((t) => t.categoryId)).toEqual([category])
     }),
   )
 })

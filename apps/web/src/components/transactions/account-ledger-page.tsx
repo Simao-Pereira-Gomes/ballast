@@ -2,6 +2,8 @@ import { directionOf } from "@ballast/core"
 import type {
   AccountSummary,
   BalanceDiscrepancy,
+  Category,
+  CategoryId,
   Holding,
   Import,
   Transaction,
@@ -36,8 +38,10 @@ import { Button } from "@/components/ui/button.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { accountFigures } from "@/ui/account-figures.ts"
+import { categoryPath } from "@/ui/category-names.ts"
 import { transactionTerms } from "@/ui/transaction-terms.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
+import { CategoryPicker } from "./category-picker.tsx"
 import { TransactionDialog } from "./transaction-dialog.tsx"
 import type {
   DeleteOutcome,
@@ -58,12 +62,14 @@ import type {
 export function AccountLedgerPage({
   account,
   transactions,
+  categories,
   holdings,
   imports,
   discrepancies,
   onAdd,
   onEdit,
   onDelete,
+  onCategorise,
   onImport,
   onUndoImport,
   onAddHolding,
@@ -75,6 +81,7 @@ export function AccountLedgerPage({
 }: Readonly<{
   account: AccountSummary
   transactions: readonly Transaction[]
+  categories: readonly Category[]
   holdings: readonly Holding[]
   imports: readonly Import[]
   discrepancies: readonly BalanceDiscrepancy[]
@@ -84,6 +91,10 @@ export function AccountLedgerPage({
   onAdd: (details: TransactionFormDetails) => Promise<TransactionOutcome>
   onEdit: (transaction: Transaction, details: TransactionFormDetails) => Promise<TransactionOutcome>
   onDelete: (transaction: Transaction) => Promise<DeleteOutcome>
+  onCategorise: (
+    transaction: Transaction,
+    categoryId: CategoryId | null,
+  ) => Promise<{ readonly ok: boolean }>
   onImport: (file: File) => Promise<ImportOutcome>
   onUndoImport: (imported: Import) => Promise<UndoOutcome>
   onChangeAccount: (details: AccountFormDetails) => Promise<AccountOutcome>
@@ -98,6 +109,9 @@ export function AccountLedgerPage({
   const [unarchiving, setUnarchiving] = useState(false)
   const [mode, setMode] = useState<TransactionDialogMode>({ kind: "add" })
   const [alreadyGone, setAlreadyGone] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [categorising, setCategorising] = useState<Transaction>()
+  const [notSaved, setNotSaved] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -278,6 +292,11 @@ export function AccountLedgerPage({
               {m.transaction_already_deleted()}
             </p>
           )}
+          {notSaved && (
+            <p className="mb-4 rounded-2xl bg-secondary px-5 py-3 text-sm text-secondary-foreground">
+              {m.category_not_saved()}
+            </p>
+          )}
         </output>
         {transactions.length === 0 && investment ? (
           <CompactEmpty
@@ -301,6 +320,13 @@ export function AccountLedgerPage({
               <li key={transaction.id}>
                 <TransactionRow
                   transaction={transaction}
+                  categories={categories}
+                  onCategorise={() => {
+                    rememberOpener()
+                    setNotSaved(false)
+                    setCategorising(transaction)
+                    setPickerOpen(true)
+                  }}
                   onOpen={() => {
                     openDialog({
                       kind: transaction.source === "manual" ? "edit" : "imported",
@@ -321,6 +347,18 @@ export function AccountLedgerPage({
       >
         <Plus aria-hidden />
       </Button>
+
+      <CategoryPicker
+        open={pickerOpen}
+        transaction={categorising}
+        categories={categories}
+        onOpenChange={setPickerOpen}
+        onChoose={async (transaction, categoryId) => {
+          const outcome = await onCategorise(transaction, categoryId)
+          setNotSaved(!outcome.ok)
+        }}
+        onCloseAutoFocus={onCloseAutoFocus}
+      />
 
       <TransactionDialog
         open={dialogOpen}
@@ -355,37 +393,76 @@ export function AccountLedgerPage({
   )
 }
 
-/** A Transaction line, marked manual or imported, that opens the Transaction. */
+/**
+ * A Transaction line, marked manual or imported, that opens the Transaction,
+ * with its Category below as a separate control.
+ */
 function TransactionRow({
   transaction,
+  categories,
   onOpen,
-}: Readonly<{ transaction: Transaction; onOpen: () => void }>) {
+  onCategorise,
+}: Readonly<{
+  transaction: Transaction
+  categories: readonly Category[]
+  onOpen: () => void
+  onCategorise: () => void
+}>) {
+  const category = categories.find((c) => c.id === transaction.categoryId)
+  const descriptionId = `transaction-${transaction.id}-description`
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2"
-    >
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{transaction.description}</p>
-        <p className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground">
-          {formatDay(transaction.date)}
-          <span className="rounded-full bg-secondary px-2 text-xs leading-5 font-medium text-secondary-foreground">
-            {transaction.source === "manual" ? m.source_manual() : m.source_import()}
-          </span>
-        </p>
-        {transaction.notes !== null && (
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">{transaction.notes}</p>
-        )}
-      </div>
-      <p
-        className={cn(
-          "shrink-0 font-semibold tabular-nums",
-          directionOf(transaction) === "inflow" && "text-primary",
-        )}
+    <>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full items-center gap-4 px-5 pt-4 pb-2 text-left transition-colors outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
-        {formatMoney(transaction.amount)}
-      </p>
-    </button>
+        <div className="min-w-0 flex-1">
+          <p id={descriptionId} className="truncate font-semibold">
+            {transaction.description}
+          </p>
+          <p className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground">
+            {formatDay(transaction.date)}
+            <span className="rounded-full bg-secondary px-2 text-xs leading-5 font-medium text-secondary-foreground">
+              {transaction.source === "manual" ? m.source_manual() : m.source_import()}
+            </span>
+          </p>
+          {transaction.notes !== null && (
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">{transaction.notes}</p>
+          )}
+        </div>
+        <p
+          className={cn(
+            "shrink-0 font-semibold tabular-nums",
+            directionOf(transaction) === "inflow" && "text-primary",
+          )}
+        >
+          {formatMoney(transaction.amount)}
+        </p>
+      </button>
+      <div className="flex px-5 pb-3">
+        <button
+          type="button"
+          aria-describedby={descriptionId}
+          onClick={onCategorise}
+          className={cn(
+            "max-w-full truncate rounded-full px-3 py-1 text-xs font-medium outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2",
+            category === undefined
+              ? "border border-dashed border-border text-muted-foreground"
+              : "bg-secondary text-secondary-foreground",
+          )}
+        >
+          {category === undefined ? (
+            m.category_add()
+          ) : (
+            <>
+              {categoryPath(categories, category.id)}
+              {category.essential !== null &&
+                ` · ${category.essential ? m.category_essential() : m.category_not_essential()}`}
+            </>
+          )}
+        </button>
+      </div>
+    </>
   )
 }
