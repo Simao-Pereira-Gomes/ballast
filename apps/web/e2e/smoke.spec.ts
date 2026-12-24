@@ -384,3 +384,41 @@ test("the Owner is told when a Category could not be saved", async ({ page, cont
     "The Transaction had changed or been deleted, so the Category was not saved.",
   )
 })
+
+test("the Owner filters the Categories by name, ignoring case and accents", async ({ page }) => {
+  await page
+    .context()
+    .addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: "http://127.0.0.1:3200" }])
+  await page.goto("/")
+  await page.getByRole("link", { name: /Wallet cash/ }).click()
+  await page.getByRole("button", { name: "Adicionar movimento" }).first().click()
+  const add = page.getByRole("dialog")
+  await add.getByLabel("Montante").fill("9")
+  await add.getByLabel("Descrição").fill("Comprimidos")
+  await add.getByRole("button", { name: "Guardar" }).click()
+  await expect(add).toBeHidden()
+
+  await page.getByRole("button", { name: "Escolher Categoria" }).click()
+  const picker = page.getByRole("dialog", { name: "Escolher uma Categoria" })
+  const filter = picker.getByRole("searchbox", { name: "Filtrar Categorias" })
+  const options = picker.getByRole("group", { name: "Categorias" }).getByRole("button")
+
+  // A match keeps the Category it sits under.
+  await filter.fill("FARMACIA")
+  await expect(options).toHaveText(["Saúde", "Farmácia"])
+  // Subcategories are filtered too: matching a parent doesn't bring them all along.
+  await filter.fill("saude")
+  await expect(options).toHaveText(["Saúde"])
+
+  await filter.fill("xyz")
+  await expect(options).toHaveCount(0)
+  await expect(picker.getByText("Nenhuma Categoria corresponde.")).toBeVisible()
+
+  await filter.fill("farm")
+  await picker.getByRole("button", { name: "Farmácia" }).click()
+  await expect(page.getByText("Saúde › Farmácia · Essencial")).toBeVisible()
+
+  // Each opening starts unfiltered.
+  await page.getByText("Saúde › Farmácia").click()
+  await expect(filter).toHaveValue("")
+})

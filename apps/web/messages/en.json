@@ -311,5 +311,8 @@
   "category_name_interest_dividends": "Interest & dividends",
   "category_name_gifts": "Gifts",
   "category_name_other_revenue": "Other revenue",
-  "category_not_saved": "The Transaction had changed or been deleted, so the Category was not saved."
+  "category_not_saved": "The Transaction had changed or been deleted, so the Category was not saved.",
+  "category_filter": "Filter Categories",
+  "category_list": "Categories",
+  "category_no_match": "No Category matches."
 }

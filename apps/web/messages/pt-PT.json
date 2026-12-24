@@ -311,5 +311,8 @@
   "category_name_interest_dividends": "Juros e dividendos",
   "category_name_gifts": "Ofertas",
   "category_name_other_revenue": "Outras receitas",
-  "category_not_saved": "O Movimento tinha sido alterado ou eliminado, por isso a Categoria não foi guardada."
+  "category_not_saved": "O Movimento tinha sido alterado ou eliminado, por isso a Categoria não foi guardada.",
+  "category_filter": "Filtrar Categorias",
+  "category_list": "Categorias",
+  "category_no_match": "Nenhuma Categoria corresponde."
 }
