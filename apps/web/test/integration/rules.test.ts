@@ -3,11 +3,12 @@ import type { OwnerId, StarterCategoryKey, Transaction } from "@ballast/core"
 import { layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { expect } from "vitest"
-import { createAccount } from "../../src/server/accounts.ts"
+import { archiveAccount, createAccount } from "../../src/server/accounts.ts"
 import { categorise, listCategories } from "../../src/server/categories.ts"
 import { importStatement, undoImport } from "../../src/server/imports.ts"
 import { confirmMatch } from "../../src/server/matches.ts"
 import { createOwner } from "../../src/server/owners.ts"
+import { previewReapplication, reapplyRules } from "../../src/server/reapplication.ts"
 import { createRule, deleteRule, editRule, listRules, moveRule } from "../../src/server/rules.ts"
 import {
   addManualTransaction,
@@ -233,6 +234,78 @@ layer(TestDatabase)("Categorisation Rules", (it) => {
         categoryId: yield* categoryId(owner, "restaurants"),
         categoryReason: { source: "manual" },
       })
+    }),
+  )
+
+  it.effect("previews re-applying the Rules, and changes nothing until it is applied", () =>
+    Effect.gen(function* () {
+      const { owner, account } = yield* setUp
+      const rule = yield* addRule(owner, "supermercado", "groceries")
+      yield* importStatement(owner, account.id, file)
+      yield* deleteRule(owner, rule.id)
+      const bakery = yield* addRule(owner, "padaria", "restaurants")
+      const before = yield* listTransactions(owner, account.id)
+
+      expect(yield* previewReapplication(owner)).toEqual({ changed: 3, cleared: 1 })
+      expect(yield* listTransactions(owner, account.id)).toEqual(before)
+
+      expect(yield* reapplyRules(owner)).toEqual({ changed: 3, cleared: 1 })
+      const after = yield* listTransactions(owner, account.id)
+      expect(line(after, "Compra Supermercado Exemplo")).toMatchObject({
+        categoryId: null,
+        categoryReason: { source: "none" },
+      })
+      expect(line(after, "Compra Padaria Central")).toMatchObject({
+        categoryId: bakery.categoryId,
+        categoryReason: { source: "rule", ruleId: bakery.id },
+      })
+      expect(yield* previewReapplication(owner)).toEqual({ changed: 0, cleared: 0 })
+    }),
+  )
+
+  it.effect("never overwrites what the Owner set or removed by hand", () =>
+    Effect.gen(function* () {
+      const { owner, account } = yield* setUp
+      yield* importStatement(owner, account.id, file)
+      const imported = yield* listTransactions(owner, account.id)
+      const set = line(imported, "Compra Supermercado Exemplo")
+      const removed = line(imported, "Compra Padaria Central")
+      yield* categorise(owner, set.id, yield* categoryId(owner, "restaurants"))
+      yield* categorise(owner, removed.id, null)
+      yield* addRule(owner, "compra", "shopping")
+
+      yield* reapplyRules(owner)
+
+      const after = yield* listTransactions(owner, account.id)
+      expect(line(after, set.description)).toMatchObject({
+        categoryId: yield* categoryId(owner, "restaurants"),
+        categoryReason: { source: "manual" },
+      })
+      expect(line(after, removed.description)).toMatchObject({
+        categoryId: null,
+        categoryReason: { source: "manual" },
+      })
+    }),
+  )
+
+  it.effect("re-applies to archived Accounts, only for the Owner asking", () =>
+    Effect.gen(function* () {
+      const { owner, account } = yield* setUp
+      const { owner: other, account: theirs } = yield* setUp
+      yield* importStatement(owner, account.id, file)
+      yield* importStatement(other, theirs.id, file)
+      yield* addRule(owner, "supermercado", "groceries")
+      yield* addRule(other, "supermercado", "groceries")
+      yield* archiveAccount(owner, account.id)
+
+      expect(yield* reapplyRules(owner)).toEqual({ changed: 1, cleared: 0 })
+
+      expect(
+        line(yield* listTransactions(owner, account.id), "Compra Supermercado Exemplo").categoryId,
+      ).toBe(yield* categoryId(owner, "groceries"))
+      expect(
+        line(yield* listTransactions(other, theirs.id), "Compra Supermercado Exemplo").categoryId,
+      ).toBeNull()
     }),
   )
 })
