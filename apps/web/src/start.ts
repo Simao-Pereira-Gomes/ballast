@@ -9,6 +9,13 @@ const plainDate = createSerializationAdapter({
   fromSerializable: (text: string) => Temporal.PlainDate.from(text),
 })
 
+const plainYearMonth = createSerializationAdapter({
+  key: "Temporal.PlainYearMonth",
+  test: (value): value is Temporal.PlainYearMonth => value instanceof Temporal.PlainYearMonth,
+  toSerializable: (month) => month.toString(),
+  fromSerializable: (text: string) => Temporal.PlainYearMonth.from(text),
+})
+
 /** Moments, such as when an Import ran, cross as ISO text, e.g. "2026-11-25T20:15:05.013Z". */
 const instant = createSerializationAdapter({
   key: "Temporal.Instant",
@@ -18,5 +25,5 @@ const instant = createSerializationAdapter({
 })
 
 export const startInstance = createStart(() => ({
-  serializationAdapters: [plainDate, instant],
+  serializationAdapters: [plainDate, plainYearMonth, instant],
 }))

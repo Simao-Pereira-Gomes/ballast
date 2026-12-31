@@ -1,10 +1,5 @@
 import { employmentTypes, maxAdjustmentMonths, maxPeople } from "@ballast/core"
-import type {
-  BaselineEstimate,
-  EmploymentType,
-  FinancialProfile,
-  FinancialProfileProblem,
-} from "@ballast/core"
+import type { BaselineEstimate, FinancialProfile, FinancialProfileProblem } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
 import { ArrowLeft, ChevronDown } from "lucide-react"
 import { useRef, useState } from "react"
@@ -14,6 +9,7 @@ import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
+import { employmentLabel } from "@/ui/employment-type.ts"
 import { financialProfileProblemMessage } from "@/ui/financial-profile-problems.ts"
 import { amountForInput } from "@/ui/format.ts"
 import { StepperField } from "./stepper-field.tsx"
@@ -38,15 +34,6 @@ export type SaveOutcome =
     }
 
 type Field = FinancialProfileProblem["field"]
-
-const employmentLabel: Record<EmploymentType, () => string> = {
-  permanent: m.profile_employment_permanent,
-  fixed_term: m.profile_employment_fixed_term,
-  public_sector: m.profile_employment_public_sector,
-  self_employed: m.profile_employment_self_employed,
-  retired: m.profile_employment_retired,
-  not_employed: m.profile_employment_not_employed,
-}
 
 const fieldClassName = "h-12 rounded-2xl bg-secondary px-4 text-base md:text-base dark:bg-secondary"
 

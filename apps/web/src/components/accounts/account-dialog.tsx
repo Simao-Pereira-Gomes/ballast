@@ -28,6 +28,7 @@ export interface AccountFormDetails {
   readonly role: string
   readonly currency: string
   readonly interestRate: string
+  readonly repaidInInstalments: string
 }
 
 export type AccountOutcome =
@@ -142,6 +143,7 @@ function AccountForm({
         role: textField(fields, "role"),
         currency: textField(fields, "currency"),
         interestRate: textField(fields, "interestRate"),
+        repaidInInstalments: textField(fields, "repaidInInstalments"),
       })
       if (outcome.ok) {
         onDone()
@@ -260,6 +262,25 @@ function AccountForm({
             {m.interest_rate_hint()}
           </p>
           {problemText("interestRate")}
+        </div>
+      )}
+
+      {role === "liability" && (
+        <div className="flex items-start gap-3 rounded-2xl bg-secondary p-4">
+          <input
+            id="account-instalments"
+            type="checkbox"
+            name="repaidInInstalments"
+            defaultChecked={existing?.repaidInInstalments ?? false}
+            aria-describedby="account-instalments-hint"
+            className="mt-0.5 size-5 shrink-0 accent-primary"
+          />
+          <div className="space-y-1">
+            <Label htmlFor="account-instalments">{m.repaid_in_instalments()}</Label>
+            <p id="account-instalments-hint" className="text-xs text-muted-foreground">
+              {m.repaid_in_instalments_hint()}
+            </p>
+          </div>
         </div>
       )}
 

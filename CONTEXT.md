@@ -172,7 +172,7 @@ _Avoid_: Exposure cap, diversification rule
 _pt-PT_: **Limite de concentração** · _Evitar_: Limite de exposição
 
 **Liability**:
-An Account representing money the Owner owes (credit card carrying a balance, personal loan, car loan, mortgage), with an interest rate.
+An Account representing money the Owner owes (credit card carrying a balance, personal loan, car loan, mortgage), with an interest rate. One repaid in instalments (a loan, never a card) has the payments into it counted as Essential Expenses, although they are Transfers.
 _Avoid_: Debt account, loan (as a generic term)
 _pt-PT_: **Dívida** · _Evitar_: Passivo, Crédito
 

@@ -16,7 +16,7 @@ import { columns, decodeRows } from "./transactions.ts"
 import { listTransfers } from "./transfers.ts"
 
 /** Every Transaction of the Owner's, archived Accounts included: history still counts. */
-const listAllTransactions = (ownerId: OwnerId) =>
+export const listAllTransactions = (ownerId: OwnerId) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient
     return yield* decodeRows(

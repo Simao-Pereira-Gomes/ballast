@@ -160,6 +160,10 @@ export const decodeFinancialProfileForm = (
 /** How many complete calendar months of history replace the Owner's estimate. */
 const monthsOfHistoryNeeded = 3
 
+/** The first calendar month a history starting on `earliest` covers entirely. */
+export const firstCompleteMonth = (earliest: Temporal.PlainDate): Temporal.PlainYearMonth =>
+  earliest.day === 1 ? earliest.toPlainYearMonth() : earliest.toPlainYearMonth().add({ months: 1 })
+
 /**
  * Whether there is enough history to do without the estimate: three complete
  * calendar months between the earliest Transaction and the month `today` is in.
@@ -170,10 +174,6 @@ export const hasEnoughHistory = (
   today: Temporal.PlainDate,
 ): boolean => {
   if (earliest === null) return false
-  const firstComplete =
-    earliest.day === 1
-      ? earliest.toPlainYearMonth()
-      : earliest.toPlainYearMonth().add({ months: 1 })
-  const enoughFrom = firstComplete.add({ months: monthsOfHistoryNeeded })
+  const enoughFrom = firstCompleteMonth(earliest).add({ months: monthsOfHistoryNeeded })
   return Temporal.PlainYearMonth.compare(today.toPlainYearMonth(), enoughFrom) >= 0
 }

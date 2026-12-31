@@ -30,12 +30,18 @@ const NewAccountSchema = Schema.Struct({
 })
 
 /**
- * The terms that only make sense for some Roles: today, the optional
- * interest rate of a Liability, `null` on every other Role. An Investment's
- * Asset Mix comes from its Holdings instead (ADR 0007).
+ * The terms that only make sense for some Roles: today, a Liability's optional
+ * interest rate (`null` on every other Role) and whether it is repaid in
+ * instalments (`false` on every other Role). An Investment's Asset Mix comes
+ * from its Holdings instead (ADR 0007).
  */
 export interface AccountTerms {
   readonly interestRate: InterestRate.InterestRate | null
+  /**
+   * A loan paid off by regular payments: each payment into it is an Essential
+   * Expense. Not for a card, whose purchases already count.
+   */
+  readonly repaidInInstalments: boolean
 }
 
 /** What the Owner may change about an Account after opening it. */
@@ -106,6 +112,8 @@ const checkInterestRate = (input: unknown): Checked<InterestRate.InterestRate | 
 /** The terms the Role takes, from what was submitted. Terms for other Roles are dropped. */
 const checkTerms = (role: AccountRole | undefined, input: unknown) => ({
   interestRate: role === "liability" ? checkInterestRate(input) : Result.succeed(null),
+  // A ticked checkbox submits "on"; an unticked one submits nothing.
+  repaidInInstalments: role === "liability" && formText(input, "repaidInInstalments") === "on",
 })
 
 const decodeWith =
@@ -114,9 +122,16 @@ const decodeWith =
     const base = Schema.decodeUnknownResult(schema)(input, { errors: "all" })
     // An unknown Role has no terms to check; the Role problem is enough.
     const role = Schema.decodeUnknownOption(AccountRole)(field(input, "role"))
-    const { interestRate } = checkTerms(role._tag === "Some" ? role.value : undefined, input)
+    const { interestRate, repaidInInstalments } = checkTerms(
+      role._tag === "Some" ? role.value : undefined,
+      input,
+    )
     if (Result.isSuccess(base) && Result.isSuccess(interestRate)) {
-      return Result.succeed({ ...base.success, interestRate: interestRate.success })
+      return Result.succeed({
+        ...base.success,
+        interestRate: interestRate.success,
+        repaidInInstalments,
+      })
     }
     const problems: AccountProblem[] = Result.isFailure(base)
       ? formatIssue(base.failure.issue).issues.map((issue) =>

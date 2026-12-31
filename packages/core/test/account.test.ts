@@ -18,7 +18,7 @@ const problemsOf = (result: Result.Result<unknown, { readonly problems: readonly
 const newAccountProblems = (input: unknown) => problemsOf(decodeNewAccount(input))
 const changeProblems = (input: unknown) => problemsOf(decodeAccountChanges(input))
 
-const noTerms = { interestRate: null }
+const noTerms = { interestRate: null, repaidInInstalments: false }
 
 describe("decodeNewAccount", () => {
   it("accepts valid details, trimming the name", () => {
@@ -144,6 +144,7 @@ describe("figures by Role", () => {
     role,
     currency: "EUR",
     interestRate: null,
+    repaidInInstalments: false,
     archived: false,
     balance: Money.eur(balanceCents),
     valuation:
@@ -171,5 +172,20 @@ describe("figures by Role", () => {
   it("a Liability owes its balance with the sign flipped", () => {
     expect(amountOwed(summary("liability", -30_000n))).toEqual(Money.eur(30_000n))
     expect(amountOwed(summary("operating_cash", -30_000n))).toBeNull()
+  })
+})
+
+describe("repaid in instalments", () => {
+  const loan = { name: "Mortgage", role: "liability", repaidInInstalments: "on" }
+
+  it("is a choice only a Liability has", () => {
+    expect(Result.getOrThrow(decodeAccountChanges(loan)).repaidInInstalments).toBe(true)
+    expect(
+      Result.getOrThrow(decodeAccountChanges({ ...loan, role: "reserve" })).repaidInInstalments,
+    ).toBe(false)
+    expect(
+      Result.getOrThrow(decodeAccountChanges({ name: "Card", role: "liability" }))
+        .repaidInInstalments,
+    ).toBe(false)
   })
 })
