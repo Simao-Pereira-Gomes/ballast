@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start"
 import { Schema } from "effect"
-import { categoriseForCurrentOwner, setEssentialOverrideForCurrentOwner } from "../categories.ts"
+import {
+  categoriseForCurrentOwner,
+  categoriseManyForCurrentOwner,
+  setEssentialOverrideForCurrentOwner,
+} from "../categories.ts"
 import { runAction } from "../runtime.ts"
 
 export const setCategory = createServerFn({ method: "POST" })
@@ -19,4 +23,17 @@ export const setEssential = createServerFn({ method: "POST" })
   )
   .handler(({ data }) =>
     runAction(setEssentialOverrideForCurrentOwner(data.transactionId, data.essential)),
+  )
+
+export const setCategories = createServerFn({ method: "POST" })
+  .validator(
+    Schema.toStandardSchemaV1(
+      Schema.Struct({
+        transactionIds: Schema.Array(Schema.String),
+        categoryId: Schema.NullOr(Schema.String),
+      }),
+    ),
+  )
+  .handler(({ data }) =>
+    runAction(categoriseManyForCurrentOwner(data.transactionIds, data.categoryId)),
   )
