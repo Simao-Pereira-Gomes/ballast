@@ -14,9 +14,9 @@ import { formatDay, formatMoney } from "@/ui/format.ts"
 import { TransferAccountDialog } from "./transfer-account-dialog.tsx"
 
 /**
- * The uncategorised lines, newest first. Lines are picked one by one, by
- * "similar" (the same normalised description) or all those the filter shows,
- * and take one Category together. Only shown lines are ever acted on. A single
+ * The uncategorised lines, newest first. Lines are picked one by one or all
+ * those the filter shows, a selection can take in the lines "similar" to it (the
+ * same normalised description), and those picked take one Category together. Only shown lines are ever acted on. A single
  * line can instead be marked as a Transfer to another Account.
  */
 export function UncategorisedLines({
@@ -59,7 +59,10 @@ export function UncategorisedLines({
   const shown = lines.filter((line) => fold(line.description).includes(wanted))
   const selected = shown.filter((line) => picked.has(line.id))
 
-  const similar = Map.groupBy(shown, (line) => normaliseDescription(line.description))
+  const picks = new Set(selected.map((line) => normaliseDescription(line.description)))
+  const similar = shown.filter(
+    (line) => !picked.has(line.id) && picks.has(normaliseDescription(line.description)),
+  )
 
   const select = (chosen: readonly Transaction[], on = true) => {
     const next = new Set(picked)
@@ -120,69 +123,53 @@ export function UncategorisedLines({
         <p className="py-10 text-center text-sm text-muted-foreground">{m.review_no_match()}</p>
       ) : (
         <ul className="mt-3 divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-sm">
-          {shown.map((line) => {
-            const group = similar.get(normaliseDescription(line.description)) ?? []
-            return (
-              <li key={line.id} className={cn("px-5 py-3", picked.has(line.id) && "bg-primary/10")}>
-                <label className="flex cursor-pointer items-center gap-4">
-                  <input
-                    type="checkbox"
-                    checked={picked.has(line.id)}
-                    onChange={(event) => {
-                      select([line], event.target.checked)
-                    }}
-                    aria-label={m.review_select_line({
-                      description: line.description,
-                      date: formatDay(line.date),
-                      amount: formatMoney(line.amount),
-                    })}
-                    className="size-5 shrink-0 accent-primary"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 font-semibold break-words">
-                      {line.description}
-                    </span>
-                    <span className="block text-sm text-muted-foreground">
-                      {formatDay(line.date)} ·{" "}
-                      {accounts.find((account) => account.id === line.accountId)?.name}
-                    </span>
+          {shown.map((line) => (
+            <li key={line.id} className={cn("px-5 py-3", picked.has(line.id) && "bg-primary/10")}>
+              <label className="flex cursor-pointer items-center gap-4">
+                <input
+                  type="checkbox"
+                  checked={picked.has(line.id)}
+                  onChange={(event) => {
+                    select([line], event.target.checked)
+                  }}
+                  aria-label={m.review_select_line({
+                    description: line.description,
+                    date: formatDay(line.date),
+                    amount: formatMoney(line.amount),
+                  })}
+                  className="size-5 shrink-0 accent-primary"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 font-semibold break-words">{line.description}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {formatDay(line.date)} ·{" "}
+                    {accounts.find((account) => account.id === line.accountId)?.name}
                   </span>
-                  <span
-                    className={cn(
-                      "shrink-0 font-semibold tabular-nums",
-                      directionOf(line) === "inflow" && "text-primary",
-                    )}
-                  >
-                    {formatMoney(line.amount)}
-                  </span>
-                </label>
-                <div className="mt-1 ml-9 flex flex-wrap gap-2">
-                  {group.length > 1 && (
-                    <Button
-                      variant="outline"
-                      className="h-8 rounded-full px-3 text-xs"
-                      onClick={() => {
-                        select(group)
-                      }}
-                    >
-                      {m.review_select_similar({ count: group.length })}
-                    </Button>
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 font-semibold tabular-nums",
+                    directionOf(line) === "inflow" && "text-primary",
                   )}
-                  <Button
-                    variant="outline"
-                    className="h-8 rounded-full px-3 text-xs"
-                    onClick={() => {
-                      setTransferring(line)
-                      setCounterpartId("")
-                      setTransferStep("choose")
-                    }}
-                  >
-                    {m.review_to_account()}
-                  </Button>
-                </div>
-              </li>
-            )
-          })}
+                >
+                  {formatMoney(line.amount)}
+                </span>
+              </label>
+              <div className="mt-1 ml-9 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  className="h-8 rounded-full px-3 text-xs"
+                  onClick={() => {
+                    setTransferring(line)
+                    setCounterpartId("")
+                    setTransferStep("choose")
+                  }}
+                >
+                  {m.review_to_account()}
+                </Button>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
 
@@ -191,6 +178,17 @@ export function UncategorisedLines({
           <p className="min-w-0 flex-1 px-2 font-semibold">
             {m.review_selected({ count: selected.length })}
           </p>
+          {similar.length > 0 && (
+            <Button
+              variant="outline"
+              className="h-11 rounded-xl"
+              onClick={() => {
+                select(similar)
+              }}
+            >
+              {m.review_select_similar({ count: similar.length })}
+            </Button>
+          )}
           <Button
             variant="ghost"
             className="h-11 rounded-xl"

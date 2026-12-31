@@ -53,6 +53,53 @@ interface Tally {
   readonly expenses: Map<CategoryId | null, Money.Money>
 }
 
+/**
+ * A row for each Category with an amount in it or below it, its total including
+ * its subcategories', in the order the Categories are given; then the
+ * uncategorised row, if any.
+ */
+const rollUp = (
+  amounts: Iterable<readonly [Category | undefined, Money.Money]>,
+  categories: readonly Category[],
+  byId: ReadonlyMap<CategoryId, Category>,
+): readonly CategoryTotal[] => {
+  const rows = new Map<CategoryId | null, Money.Money>()
+  const addTo = (categoryId: CategoryId | null, amount: Money.Money) =>
+    rows.set(categoryId, Money.add(rows.get(categoryId) ?? Money.eur(0n), amount))
+
+  for (const [category, amount] of amounts) {
+    if (category === undefined) addTo(null, amount)
+    for (
+      let current = category;
+      current !== undefined;
+      current = current.parentId === null ? undefined : byId.get(current.parentId)
+    ) {
+      addTo(current.id, amount)
+    }
+  }
+
+  return [...categories.map((category) => category.id), null].flatMap((categoryId) => {
+    const total = rows.get(categoryId)
+    return total === undefined ? [] : [{ categoryId, total }]
+  })
+}
+
+/** The Revenue of these Transactions by Category, rolled up as Expenses are. */
+export const revenueByCategory = (
+  transactions: readonly Transaction[],
+  categories: readonly Category[],
+): readonly CategoryTotal[] => {
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  return rollUp(
+    transactions.flatMap((transaction) => {
+      const category = categoryOf(transaction, byId)
+      return isExpense(transaction, category) ? [] : [[category, transaction.amount] as const]
+    }),
+    categories,
+    byId,
+  )
+}
+
 const sum = (amounts: Iterable<Money.Money>): Money.Money =>
   [...amounts].reduce(Money.add, Money.eur(0n))
 
@@ -124,14 +171,11 @@ export const expenseBreakdown = (
   categories: readonly Category[],
 ): ExpenseBreakdown => {
   const byId = new Map(categories.map((category) => [category.id, category]))
-  const rows = new Map<CategoryId | null, Money.Money>()
+  const expenseAmounts: (readonly [Category | undefined, Money.Money])[] = []
   let total = Money.eur(0n)
   let essential = Money.eur(0n)
   let nonEssential = Money.eur(0n)
   let uncategorised = Money.eur(0n)
-  const addTo = (categoryId: CategoryId | null, spent: Money.Money) =>
-    rows.set(categoryId, Money.add(rows.get(categoryId) ?? Money.eur(0n), spent))
-
   for (const transaction of transactions) {
     const category = categoryOf(transaction, byId)
     if (!isExpense(transaction, category)) continue
@@ -143,22 +187,12 @@ export const expenseBreakdown = (
     else if (flag === false) nonEssential = Money.add(nonEssential, spent)
     else uncategorised = Money.add(uncategorised, spent)
 
-    if (category === undefined) addTo(null, spent)
-    for (
-      let current = category;
-      current !== undefined;
-      current = current.parentId === null ? undefined : byId.get(current.parentId)
-    ) {
-      addTo(current.id, spent)
-    }
+    expenseAmounts.push([category, spent])
   }
 
   return {
     total,
-    byCategory: [...categories.map((category) => category.id), null].flatMap((categoryId) => {
-      const amount = rows.get(categoryId)
-      return amount === undefined ? [] : [{ categoryId, total: amount }]
-    }),
+    byCategory: rollUp(expenseAmounts, categories, byId),
     essential,
     nonEssential,
     uncategorised,

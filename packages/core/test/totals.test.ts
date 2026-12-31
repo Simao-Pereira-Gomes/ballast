@@ -7,6 +7,7 @@ import {
   OwnerId,
   TransactionId,
   monthlyTotals,
+  revenueByCategory,
   withoutTransfers,
 } from "../src/index.ts"
 import type { Category, CategoryKind, Transaction } from "../src/index.ts"
@@ -133,5 +134,28 @@ describe("Net Savings and the savings rate", () => {
     expect(
       totalsOf(withoutTransfers([out, into, family], [{ outflowId: out.id, inflowId: into.id }])),
     ).toEqual([{ month: "2026-03", revenue: 0n, expenses: 2000n, byCategory: [[null, 2000n]] }])
+  })
+})
+
+describe("Revenue by Category", () => {
+  it("adds subcategories into their parent, lists uncategorised last and leaves Refunds out", () => {
+    const bonus: Category = { ...category(3, "revenue"), parentId: salary.id }
+
+    expect(
+      revenueByCategory(
+        [
+          transaction(1, "2026-03-01", 500n, null),
+          transaction(2, "2026-03-02", 20_000n, bonus),
+          transaction(3, "2026-03-03", 100_000n, salary),
+          transaction(4, "2026-03-04", 3000n, clothing),
+          transaction(5, "2026-03-05", -8000n, clothing),
+        ],
+        [...categories, bonus],
+      ).map(({ categoryId, total }) => [categoryId, total.cents]),
+    ).toEqual([
+      [salary.id, 120_000n],
+      [bonus.id, 20_000n],
+      [null, 500n],
+    ])
   })
 })

@@ -21,13 +21,22 @@ export interface ChartMonth {
 
 /**
  * Columns for each month, oldest first, from a zero line that negative amounts
- * hang below. Pointing at, tapping or tabbing to a month reads out its figures.
+ * hang below. Pointing at or tabbing to a month reads out its figures, and
+ * clicking or tapping it opens it.
  * A long period scrolls sideways, showing the newest months first.
  */
 export function ColumnChart({
   series,
   months,
-}: Readonly<{ series: readonly Series[]; months: readonly ChartMonth[] }>) {
+  onOpen,
+  opened,
+}: Readonly<{
+  series: readonly Series[]
+  months: readonly ChartMonth[]
+  onOpen: (month: string, from: HTMLButtonElement) => void
+  /** The month whose breakdown is showing. */
+  opened: string | undefined
+}>) {
   const [chosen, setChosen] = useState<string>()
   const selected = months.find((month) => month.month === chosen) ?? months.at(-1)
   if (selected === undefined) return null
@@ -103,14 +112,16 @@ export function ColumnChart({
                     type="button"
                     aria-label={describe(month, series)}
                     aria-current={month.month === selected.month}
+                    aria-expanded={month.month === opened}
                     onPointerEnter={() => {
                       setChosen(month.month)
                     }}
                     onFocus={() => {
                       setChosen(month.month)
                     }}
-                    onClick={() => {
+                    onClick={(event) => {
                       setChosen(month.month)
+                      onOpen(month.month, event.currentTarget)
                     }}
                     className={`relative flex-1 rounded-md outline-ring focus-visible:outline-2 ${month.month === selected.month ? "bg-muted/60" : ""}`}
                   >

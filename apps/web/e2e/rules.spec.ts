@@ -86,8 +86,11 @@ test("the Owner defines Rules that categorise an Import, then deletes one", asyn
   const reapply = page.getByRole("dialog", { name: "Apply Rules to past Transactions" })
   await expect(reapply).toContainText(/Transactions that will change: [1-9]/)
   await reapply.getByRole("button", { name: "Apply" }).click()
-  await expect(reapply).toContainText(/Transactions changed: [1-9]/)
-  await reapply.getByRole("button", { name: "Close" }).click()
+  // The dialog closes itself, and a toast says what happened, then leaves.
+  await expect(reapply).toBeHidden()
+  const toast = page.getByRole("listitem").filter({ hasText: /Transactions changed: [1-9]/ })
+  await expect(toast).toBeVisible()
+  await expect(toast).toBeHidden({ timeout: 10_000 })
 
   await page.goto("/")
   await page
@@ -258,10 +261,29 @@ test("the Owner filters the Rules, and the Categories a Rule can give", async ({
   await page.getByRole("button", { name: "Add Rule" }).click()
   const dialog = page.getByRole("dialog", { name: "Add a Rule" })
   await dialog.getByRole("button", { name: /^Category / }).click()
+  await expect(dialog.getByRole("searchbox", { name: "Filter Categories" })).toBeFocused()
+  // Parents collapse, to reach the top level quickly.
+  const option = (path: string) => dialog.getByRole("button", { name: path, exact: true })
+  await dialog.getByRole("button", { name: "Collapse Housing" }).click()
+  await expect(option("Housing › Rent")).toBeHidden()
+  await expect(option("Food › Groceries")).toBeVisible()
+  await dialog.getByRole("button", { name: "Collapse all" }).click()
+  await expect(option("Food › Groceries")).toBeHidden()
+  await expect(option("Food")).toBeVisible()
+  await dialog.getByRole("button", { name: "Expand Food" }).click()
+  await expect(option("Food › Groceries")).toBeVisible()
   const filterCategories = dialog.getByRole("searchbox", { name: "Filter Categories" })
-  await expect(filterCategories).toBeFocused()
   await filterCategories.fill("rent")
   await expect(dialog.getByRole("button", { name: "Food › Groceries" })).toHaveCount(0)
+  // Enter on an empty search picks nothing, and Escape closes the list, not the dialog.
+  await filterCategories.fill("")
+  await filterCategories.press("Enter")
+  await expect(filterCategories).toBeVisible()
+  await filterCategories.press("Escape")
+  await expect(filterCategories).toBeHidden()
+  await expect(dialog.getByRole("button", { name: "Category Choose a Category" })).toBeFocused()
+  await dialog.getByRole("button", { name: /^Category / }).click()
+  await filterCategories.fill("rent")
   // Enter picks the first match and doesn't save the Rule.
   await filterCategories.press("Enter")
   await expect(

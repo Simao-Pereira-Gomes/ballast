@@ -1,7 +1,9 @@
-import { parentChoices, replacementChoices } from "@ballast/core"
+import { parentChoices } from "@ballast/core"
 import type { Category, CategoryId, CategoryKind, CategoryProblem } from "@ballast/core"
+import { Switch } from "radix-ui"
 import { useState } from "react"
 import type { SubmitEvent } from "react"
+import { CategoryField } from "./category-field.tsx"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
 import { Button } from "@/components/ui/button.tsx"
 import {
@@ -15,9 +17,9 @@ import {
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { m } from "@/paraglide/messages.js"
-import { categoryName, categoryPath } from "@/ui/category-names.ts"
+import { afterRemoving } from "@/ui/after-removing.ts"
+import { categoryName } from "@/ui/category-names.ts"
 import { categoryProblemMessage } from "@/ui/category-problems.ts"
-import { inTreeOrder } from "@/ui/category-tree.ts"
 
 /** A Category can vanish while its dialog is open, e.g. removed in another tab. */
 type Gone = { readonly ok: false; readonly reason: "gone" }
@@ -150,18 +152,6 @@ function CategoryForm({
   const describedBy = (field: CategoryProblem["field"]) =>
     problems.some((p) => p.field === field) ? `category-${field}-problem` : undefined
 
-  /** The choices as select options, in tree order and named by their path. */
-  const options = (choices: readonly Category[]) =>
-    inTreeOrder(categories)
-      .filter(({ category }) => choices.includes(category))
-      .map(({ category }) => (
-        <option key={category.id} value={category.id}>
-          {categoryPath(categories, category.id)}
-        </option>
-      ))
-
-  const chosen = (value: string) => categories.find((c) => c.id === value)?.id ?? null
-
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy("saving")
@@ -236,39 +226,44 @@ function CategoryForm({
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="category-parent">{m.category_parent()}</Label>
-        <select
+        <Label id="category-parent-label" htmlFor="category-parent">
+          {m.category_parent()}
+        </Label>
+        <CategoryField
+          // Remounted with the other kind's choices.
+          key={kind}
           id="category-parent"
+          categories={parentChoices(categories, kind, existing?.id ?? null)}
           value={parentId ?? ""}
-          onChange={(event) => {
-            setParentId(chosen(event.target.value))
+          onChange={setParentId}
+          noneLabel={m.category_top_level()}
+          onClear={() => {
+            setParentId(null)
           }}
-          aria-describedby={describedBy("parent")}
-          className={selectClassName}
-        >
-          <option value="">{m.category_top_level()}</option>
-          {options(parentChoices(categories, kind, existing?.id ?? null))}
-        </select>
+          describedBy={describedBy("parent")}
+        />
         {problemText("parent")}
       </div>
 
       {kind === "expense" && (
-        <div>
-          <label className="flex items-center gap-3 font-medium">
-            <input
-              type="checkbox"
-              checked={essential}
-              onChange={(event) => {
-                setEssential(event.target.checked)
-              }}
-              aria-describedby="category-essential-hint"
-              className="size-5 accent-primary"
-            />
-            {m.category_essential()}
-          </label>
-          <p id="category-essential-hint" className="mt-1 text-xs text-muted-foreground">
-            {m.category_essential_hint()}
-          </p>
+        <div className="flex items-center gap-4 rounded-2xl bg-secondary p-4">
+          <div className="min-w-0 flex-1">
+            <Label htmlFor="category-essential" className="font-medium">
+              {m.category_essential()}
+            </Label>
+            <p id="category-essential-hint" className="mt-1 text-xs text-muted-foreground">
+              {m.category_essential_hint()}
+            </p>
+          </div>
+          <Switch.Root
+            id="category-essential"
+            checked={essential}
+            onCheckedChange={setEssential}
+            aria-describedby="category-essential-hint"
+            className="h-7 w-12 shrink-0 rounded-full bg-input p-0.5 outline-ring transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=checked]:bg-primary"
+          >
+            <Switch.Thumb className="block size-6 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-5" />
+          </Switch.Root>
         </div>
       )}
 
@@ -296,22 +291,22 @@ function CategoryForm({
               )}
               {(used > 0 || ruled > 0) && (
                 <div className="space-y-2">
-                  <Label htmlFor="category-move-to">
+                  <Label id="category-move-to-label" htmlFor="category-move-to">
                     {used > 0 ? m.category_move_uses({ count: used }) : m.category_move_rules()}
                   </Label>
-                  <select
+                  <CategoryField
                     id="category-move-to"
+                    categories={afterRemoving(categories, existing.id).filter(
+                      (category) => category.kind === existing.kind,
+                    )}
                     value={moveTo ?? ""}
-                    onChange={(event) => {
-                      setMoveTo(chosen(event.target.value))
+                    onChange={setMoveTo}
+                    noneLabel={used > 0 ? m.category_leave_uncategorised() : m.category_move_none()}
+                    onClear={() => {
+                      setMoveTo(null)
                     }}
-                    className={selectClassName}
-                  >
-                    <option value="">
-                      {used > 0 ? m.category_leave_uncategorised() : m.category_move_none()}
-                    </option>
-                    {options(replacementChoices(categories, existing.id))}
-                  </select>
+                    describedBy={undefined}
+                  />
                   {ruled > 0 && (
                     <p className="text-sm text-muted-foreground">
                       {moveTo === null

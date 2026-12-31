@@ -1,9 +1,6 @@
 import type { Category, ExpenseBreakdown, Money } from "@ballast/core"
+import { CategoryBars } from "@/components/reports/category-bars.tsx"
 import { m } from "@/paraglide/messages.js"
-import { categoryName } from "@/ui/category-names.ts"
-import { inTreeOrder } from "@/ui/category-tree.ts"
-import { barScale } from "@/ui/chart-scale.ts"
-import type { BarScale } from "@/ui/chart-scale.ts"
 import { formatMoney } from "@/ui/format.ts"
 
 export interface ExpenseReport extends ExpenseBreakdown {
@@ -14,33 +11,9 @@ export interface ExpenseReport extends ExpenseBreakdown {
   readonly categories: readonly Category[]
 }
 
-interface Row {
-  readonly key: string
-  readonly name: string
-  readonly depth: number
-  readonly total: Money.Money
-}
-
 /** Expenses of a month or range, by Essential and by Category. */
 export function ExpenseBreakdownSection({ report }: Readonly<{ report: ExpenseReport }>) {
   const { categories } = report
-  const totals = new Map(report.byCategory.map((row) => [row.categoryId, row.total]))
-  const rows = inTreeOrder(categories).flatMap<Row>(({ category, depth }) => {
-    const total = totals.get(category.id)
-    return total === undefined
-      ? []
-      : [{ key: category.id, name: categoryName(category), depth, total }]
-  })
-  const uncategorised = totals.get(null)
-  if (uncategorised !== undefined) {
-    rows.push({
-      key: "uncategorised",
-      name: m.reports_uncategorised(),
-      depth: 0,
-      total: uncategorised,
-    })
-  }
-
   const parts = [
     { label: m.category_essential(), amount: report.essential, color: "bg-chart-expenses" },
     {
@@ -54,7 +27,6 @@ export function ExpenseBreakdownSection({ report }: Readonly<{ report: ExpenseRe
       color: "bg-chart-uncategorised",
     },
   ]
-  const scale = barScale(rows.map((row) => row.total.cents))
 
   return (
     <section aria-labelledby="breakdown" className="mt-3 rounded-3xl bg-card p-5 shadow-sm">
@@ -74,25 +46,15 @@ export function ExpenseBreakdownSection({ report }: Readonly<{ report: ExpenseRe
       </dl>
       <EssentialSplit parts={parts} />
 
-      {rows.length === 0 ? (
+      {report.byCategory.length === 0 ? (
         <p className="mt-5 text-sm text-muted-foreground">{m.reports_no_expenses()}</p>
       ) : (
-        <ul aria-labelledby="breakdown" className="mt-5 divide-y">
-          {rows.map((row) => (
-            <li key={row.key} className="py-2">
-              <div
-                className="flex items-baseline justify-between gap-3"
-                style={{ paddingInlineStart: `${row.depth}rem` }}
-              >
-                <span className={row.depth === 0 ? "min-w-0 font-semibold" : "min-w-0"}>
-                  {row.name}
-                </span>
-                <span className="tabular-nums">{formatMoney(row.total)}</span>
-              </div>
-              <CategoryBar scale={scale} cents={row.total.cents} />
-            </li>
-          ))}
-        </ul>
+        <CategoryBars
+          labelledBy="breakdown"
+          categories={categories}
+          totals={report.byCategory}
+          color="bg-chart-expenses"
+        />
       )}
     </section>
   )
@@ -123,25 +85,6 @@ function EssentialSplit({
           style={{ flexGrow: Number(part.amount.cents), flexBasis: 0 }}
         />
       ))}
-    </div>
-  )
-}
-
-/** A Category's total on the scale all rows share; Refunds can take it left of zero. */
-function CategoryBar({ scale, cents }: Readonly<{ scale: BarScale; cents: bigint }>) {
-  const { start, size } = scale.bar(cents)
-  return (
-    <div aria-hidden className="relative mt-1 h-2">
-      <span
-        className={`absolute inset-y-0 bg-chart-expenses ${cents < 0n ? "rounded-l" : "rounded-r"}`}
-        style={{ left: `${start}%`, width: `${size}%` }}
-      />
-      {scale.zero > 0 && (
-        <span
-          className="absolute -inset-y-0.5 w-px bg-muted-foreground"
-          style={{ left: `${scale.zero}%` }}
-        />
-      )}
     </div>
   )
 }

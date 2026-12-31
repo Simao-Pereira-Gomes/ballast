@@ -257,4 +257,25 @@ layer(TestDatabase)("The trend over time", (it) => {
       expect([huge[0]?.month, huge.at(-1)?.month]).toEqual(["9990-01", "9999-12"])
     }),
   )
+
+  it.effect("breaks each month's Revenue and Expenses down by Category", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      const account = yield* openAccount(owner, "Current")
+      yield* add(owner, account.id, "2026-10-10", "inflow", "100.00")
+      yield* add(owner, account.id, "2026-11-03", "outflow", "40.00")
+
+      const months = yield* trendReport(owner, today, { from: "2026-10", to: "2026-11" })
+
+      expect(
+        months.map((m) => ({
+          revenue: m.revenueByCategory.map(({ categoryId, total }) => [categoryId, total.cents]),
+          expenses: m.expensesByCategory.map(({ categoryId, total }) => [categoryId, total.cents]),
+        })),
+      ).toEqual([
+        { revenue: [[null, 10_000n]], expenses: [] },
+        { revenue: [], expenses: [[null, 4000n]] },
+      ])
+    }),
+  )
 })

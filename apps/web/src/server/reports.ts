@@ -1,4 +1,10 @@
-import { Money, expenseBreakdown, monthlyTotals, withoutTransfers } from "@ballast/core"
+import {
+  Money,
+  expenseBreakdown,
+  monthlyTotals,
+  revenueByCategory,
+  withoutTransfers,
+} from "@ballast/core"
 import type { OwnerId } from "@ballast/core"
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
@@ -113,20 +119,31 @@ const monthsBetween = (from: string, to: string): readonly string[] => {
 /**
  * Revenue, Expenses and Net Savings for every month of the period, oldest first:
  * a month with no Transactions is there at zero, so the charts keep their time axis.
+ * Each month also carries both by Category.
  */
 export const trendReport = (ownerId: OwnerId, today: Temporal.PlainDate, period: Period) =>
   Effect.gen(function* () {
     const { currentMonth, from, to } = resolvePeriod(today, period)
+    const transactions = yield* listReportedTransactions(ownerId)
+    const categories = yield* listCategories(ownerId)
     const totals = new Map(
-      monthlyTotals(yield* listReportedTransactions(ownerId), yield* listCategories(ownerId)).map(
-        (total) => [total.month.toString(), total],
-      ),
+      monthlyTotals(transactions, categories).map((total) => [total.month.toString(), total]),
     )
+    const byMonth = Map.groupBy(transactions, monthOf)
     const none = Money.eur(0n)
 
     return monthsBetween(from, to).map((month) => {
       const { revenue = none, expenses = none, netSavings = none } = totals.get(month) ?? {}
-      return { month, inProgress: month === currentMonth, revenue, expenses, netSavings }
+      const inMonth = byMonth.get(month) ?? []
+      return {
+        month,
+        inProgress: month === currentMonth,
+        revenue,
+        expenses,
+        netSavings,
+        revenueByCategory: revenueByCategory(inMonth, categories),
+        expensesByCategory: expenseBreakdown(inMonth, categories).byCategory,
+      }
     })
   })
 

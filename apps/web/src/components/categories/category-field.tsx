@@ -1,6 +1,11 @@
 import type { Category, CategoryId } from "@ballast/core"
 import { Check, ChevronDown } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import {
+  CollapseAllButton,
+  CollapseToggle,
+  useCategoryCollapse,
+} from "@/components/categories/category-collapse.tsx"
 import { SearchField } from "@/components/shell/search-field.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
@@ -11,6 +16,8 @@ import { filterCategories, fold } from "@/ui/filter-categories.ts"
 /**
  * One form field for choosing a Category: a button showing the choice, which
  * opens a list to search. Enter picks the first match.
+ *
+ * With `noneLabel` choosing no Category is one of the choices.
  */
 export function CategoryField({
   id,
@@ -18,6 +25,9 @@ export function CategoryField({
   value,
   onChange,
   describedBy,
+  placeholder,
+  noneLabel,
+  onClear,
 }: Readonly<{
   /** Of the button; `${id}-label` must name the field. */
   id: string
@@ -26,6 +36,10 @@ export function CategoryField({
   value: string
   onChange: (categoryId: CategoryId) => void
   describedBy: string | undefined
+  /** Shown while nothing is chosen. */
+  placeholder?: string
+  noneLabel?: string
+  onClear?: () => void
 }>) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -33,10 +47,13 @@ export function CategoryField({
 
   const chosen = categories.find((category) => category.id === value)
   const matching = filterCategories(categories, query)
+  const collapse = useCategoryCollapse(categories, query)
   const groups = (["expense", "revenue"] as const)
     .map((kind) => ({
       kind,
-      placed: inTreeOrder(matching).filter(({ category }) => category.kind === kind),
+      placed: inTreeOrder(matching).filter(
+        ({ category }) => category.kind === kind && !collapse.isHidden(category),
+      ),
     }))
     .filter(({ placed }) => placed.length > 0)
 
@@ -45,6 +62,23 @@ export function CategoryField({
     setQuery("")
     button.current?.focus()
   }
+  // Escape closes the list and leaves the dialog around it open. The dialog
+  // listens on the document, so this has to hear the key first.
+  useEffect(() => {
+    if (!open) return undefined
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.stopPropagation()
+      event.preventDefault()
+      setOpen(false)
+      setQuery("")
+      button.current?.focus()
+    }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [open])
   const choose = (categoryId: CategoryId) => {
     onChange(categoryId)
     close()
@@ -65,8 +99,13 @@ export function CategoryField({
         }}
         className="flex h-12 w-full items-center justify-between gap-3 rounded-2xl bg-secondary px-4 text-left text-base outline-ring focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <span className={cn("truncate", chosen === undefined && "text-muted-foreground")}>
-          {chosen === undefined ? m.rule_choose_category() : categoryPath(categories, chosen.id)}
+        <span
+          className={cn(
+            "truncate",
+            chosen === undefined && noneLabel === undefined && "text-muted-foreground",
+          )}
+        >
+          {chosen === undefined ? (noneLabel ?? placeholder) : categoryPath(categories, chosen.id)}
         </span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>
@@ -80,6 +119,7 @@ export function CategoryField({
             onEnter={() => {
               // The first whose own path matches, not a parent listed only to place one.
               const wanted = fold(query.trim())
+              if (wanted === "") return
               const best = groups
                 .flatMap(({ placed }) => placed)
                 .find(({ category }) =>
@@ -88,6 +128,24 @@ export function CategoryField({
               if (best) choose(best.category.id)
             }}
           />
+          <CollapseAllButton collapse={collapse} />
+          {noneLabel !== undefined && query.trim() === "" && (
+            <button
+              type="button"
+              aria-pressed={value === ""}
+              onClick={() => {
+                onClear?.()
+                close()
+              }}
+              className={cn(
+                "flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2 text-left outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2",
+                value === "" && "bg-primary/10",
+              )}
+            >
+              {noneLabel}
+              {value === "" && <Check className="size-4" aria-hidden />}
+            </button>
+          )}
           <fieldset
             aria-label={m.category_list()}
             className="mt-2 max-h-56 space-y-2 overflow-y-auto"
@@ -104,7 +162,16 @@ export function CategoryField({
                 </p>
                 <ul>
                   {placed.map(({ category, depth }) => (
-                    <li key={category.id}>
+                    <li
+                      key={category.id}
+                      className="flex items-center"
+                      style={{ paddingLeft: `${depth * 1.5}rem` }}
+                    >
+                      <CollapseToggle
+                        collapse={collapse}
+                        id={category.id}
+                        name={categoryPath(categories, category.id)}
+                      />
                       <button
                         type="button"
                         aria-label={categoryPath(categories, category.id)}
@@ -112,9 +179,8 @@ export function CategoryField({
                         onClick={() => {
                           choose(category.id)
                         }}
-                        style={{ paddingLeft: `${0.5 + depth * 1.5}rem` }}
                         className={cn(
-                          "flex min-h-10 w-full items-center justify-between gap-3 rounded-xl pr-2 text-left outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2",
+                          "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-xl px-2 text-left outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2",
                           depth === 0 && "font-semibold",
                           category.id === value && "bg-primary/10",
                         )}

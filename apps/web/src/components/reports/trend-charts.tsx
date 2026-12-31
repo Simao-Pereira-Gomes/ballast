@@ -1,5 +1,7 @@
-import type { Money } from "@ballast/core"
+import type { Category, CategoryTotal, Money } from "@ballast/core"
+import { useRef } from "react"
 import { ColumnChart } from "@/components/reports/column-chart.tsx"
+import { MonthDetail } from "@/components/reports/month-detail.tsx"
 import { m } from "@/paraglide/messages.js"
 
 export interface TrendMonth {
@@ -9,47 +11,77 @@ export interface TrendMonth {
   readonly revenue: Money.Money
   readonly expenses: Money.Money
   readonly netSavings: Money.Money
+  readonly revenueByCategory: readonly CategoryTotal[]
+  readonly expensesByCategory: readonly CategoryTotal[]
 }
 
-/** Revenue beside Expenses, then Net Savings, month by month over the period. */
-export function TrendCharts({ months }: Readonly<{ months: readonly TrendMonth[] }>) {
+/**
+ * A chart over the period, either Revenue beside Expenses or Net Savings. A
+ * month in it opens its breakdown by Category underneath.
+ */
+export function TrendChart({
+  kind,
+  months,
+  categories,
+  opened,
+  onOpenedChange,
+}: Readonly<{
+  kind: "flows" | "savings"
+  months: readonly TrendMonth[]
+  categories: readonly Category[]
+  /** Kept by the page, so it carries from one chart to the other. */
+  opened: string | undefined
+  onOpenedChange: (month: string | undefined) => void
+}>) {
+  const opener = useRef<HTMLButtonElement>(null)
+  const detail = months.find((month) => month.month === opened)
+  const open = (month: string, from: HTMLButtonElement) => {
+    opener.current = from
+    onOpenedChange(month === opened ? undefined : month)
+  }
+  const flows = kind === "flows"
+
   return (
-    <>
-      <section aria-labelledby="trend" className="mt-3 rounded-3xl bg-card p-5 shadow-sm">
-        <h2 id="trend" className="text-lg font-semibold">
-          {m.reports_trend_title()}
-        </h2>
-        <ColumnChart
-          series={[
-            { label: m.reports_revenue(), color: () => "bg-chart-revenue" },
-            { label: m.reports_expenses(), color: () => "bg-chart-expenses" },
-          ]}
-          months={months.map(({ month, inProgress, revenue, expenses }) => ({
-            month,
-            inProgress,
-            amounts: [revenue, expenses],
-          }))}
+    <section aria-labelledby={kind} className="mt-3 rounded-3xl bg-card p-5 shadow-sm">
+      <h2 id={kind} className="text-lg font-semibold">
+        {flows ? m.reports_trend_title() : m.reports_savings_title()}
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">{m.reports_month_hint()}</p>
+      <ColumnChart
+        onOpen={open}
+        opened={opened}
+        series={
+          flows
+            ? [
+                { label: m.reports_revenue(), color: () => "bg-chart-revenue" },
+                { label: m.reports_expenses(), color: () => "bg-chart-expenses" },
+              ]
+            : [
+                {
+                  label: m.reports_net_savings(),
+                  color: (cents) =>
+                    cents < 0n ? "bg-chart-net-savings-negative" : "bg-chart-net-savings-positive",
+                },
+              ]
+        }
+        months={months.map(({ month, inProgress, revenue, expenses, netSavings }) => ({
+          month,
+          inProgress,
+          amounts: flows ? [revenue, expenses] : [netSavings],
+        }))}
+      />
+      {detail !== undefined && (
+        <MonthDetail
+          // Remounted for another month, so it fades in again.
+          key={detail.month}
+          month={detail}
+          categories={categories}
+          onClose={() => {
+            onOpenedChange(undefined)
+            opener.current?.focus()
+          }}
         />
-      </section>
-      <section aria-labelledby="savings" className="mt-3 rounded-3xl bg-card p-5 shadow-sm">
-        <h2 id="savings" className="text-lg font-semibold">
-          {m.reports_savings_title()}
-        </h2>
-        <ColumnChart
-          series={[
-            {
-              label: m.reports_net_savings(),
-              color: (cents) =>
-                cents < 0n ? "bg-chart-net-savings-negative" : "bg-chart-net-savings-positive",
-            },
-          ]}
-          months={months.map(({ month, inProgress, netSavings }) => ({
-            month,
-            inProgress,
-            amounts: [netSavings],
-          }))}
-        />
-      </section>
-    </>
+      )}
+    </section>
   )
 }

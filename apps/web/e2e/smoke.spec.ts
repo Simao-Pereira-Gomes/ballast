@@ -118,6 +118,16 @@ test("the Owner adds, edits and deletes manual Transactions and sees the balance
   await expect(editDialog).toBeHidden()
   await expect(balance).toContainText("€97.50")
 
+  // The list narrows as the Owner types, ignoring case.
+  const filter = ledger.getByRole("searchbox", { name: "Filter Transactions" })
+  await filter.fill("MARKET")
+  await expect(ledger.getByRole("listitem")).toHaveCount(1)
+  await expect(market).toBeVisible()
+  await filter.fill("nothing like this")
+  await expect(ledger.getByText("No Transaction matches.")).toBeVisible()
+  await filter.fill("")
+  await expect(ledger.getByRole("listitem")).toHaveCount(2)
+
   await ledger.getByRole("button", { name: /Birthday gift/ }).click()
   await editDialog.getByRole("button", { name: "Delete" }).click()
   await editDialog.getByRole("button", { name: "Delete for good" }).click()
@@ -420,7 +430,8 @@ test("the Owner filters the Categories by name, ignoring case and accents", asyn
   await picker.getByRole("button", { name: "Farmácia" }).click()
   await expect(page.getByText("Saúde › Farmácia · Essencial")).toBeVisible()
 
-  // Each opening starts unfiltered.
+  // Each opening starts unfiltered. Reopened mid-closing, it would be the same one.
+  await expect(picker).toBeHidden()
   await page.getByText("Saúde › Farmácia · Essencial").click()
   await expect(filter).toHaveValue("")
 })
@@ -490,7 +501,13 @@ test("the Owner categorises similar lines together from the Review Queue, in eit
   await queue.getByLabel("Filter by description").fill("azul")
   await expect(queue.getByRole("listitem")).toHaveCount(3)
 
-  await queue.getByRole("button", { name: "Select 2 similar" }).first().click()
+  // Once a line is ticked, the selection bar offers the others like it.
+  const similar = queue.getByRole("button", { name: /^Select similar/ })
+  await expect(similar).toHaveCount(0)
+  await queue.getByRole("checkbox", { name: /MERCADO AZUL/ }).check()
+  await expect(similar).toHaveText("Select similar (+1)")
+  await similar.click()
+  await expect(similar).toHaveCount(0)
   await expect(queue.getByText("Selected: 2")).toBeVisible()
   await queue.getByRole("button", { name: "Categorise" }).click()
   const picker = page.getByRole("dialog", { name: "Choose a Category" })
@@ -677,7 +694,9 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await page.getByRole("link", { name: "Reports", exact: true }).click()
 
   await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible()
+  const tab = (name: string) => page.getByRole("tab", { name })
   // Other specs share the database, so only the current month's labels are certain.
+  await tab("Month by month").click()
   const month = page.getByRole("region").filter({ hasText: "Savings rate" }).first()
   await expect(month).toContainText("In progress")
   await expect(month).toContainText("Revenue")
@@ -686,10 +705,10 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await expect(month).toContainText("Transactions still to review")
 
   // Both charts open on the twelve months ending now, with the current one selected.
+  await tab("Revenue and Expenses").click()
   const trend = page.getByRole("region", { name: "Monthly Revenue and Expenses" })
   const savings = page.getByRole("region", { name: "Monthly Net Savings" })
   await expect(trend.getByRole("button")).toHaveCount(12)
-  await expect(savings.getByRole("button")).toHaveCount(12)
   const selected = trend.getByRole("group", { name: "Selected month" })
   await expect(selected).toContainText("In progress")
   await expect(selected).toContainText(/Revenue\s*€/)
@@ -703,19 +722,45 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await trend.getByRole("button").last().focus()
   await expect(selected).toContainText("In progress")
   await expect(trend.getByRole("button").last()).toHaveAccessibleName(/Revenue €.*Expenses €/)
+
+  // Clicking a month breaks it down by Category, under the chart.
+  await trend.getByRole("button").last().click()
+  const detail = page.getByRole("region", { name: /breakdown$/ })
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(detail).toBeInViewport()
+  const spent = detail.getByRole("region", { name: "Expenses by Category" })
+  await expect(spent.getByRole("listitem").filter({ hasText: "Uncategorised" })).toBeVisible()
+  await expect(detail.getByRole("region", { name: "Revenue by Category" })).toBeVisible()
+  await detail.getByRole("button", { name: "Close" }).click()
+  await expect(detail).toBeHidden()
+  await expect(trend.getByRole("button").last()).toBeFocused()
+  await tab("Net Savings").click()
+  await expect(savings.getByRole("button")).toHaveCount(12)
   await expect(savings.getByRole("button").last()).toHaveAccessibleName(/Net Savings -€/)
+  await savings.getByRole("button").first().click()
+  await expect(detail).toContainText("No Expenses in this month.")
+  await expect(detail).toContainText("No Revenue in this month.")
+  // Clicking the month again puts it away.
+  await savings.getByRole("button").first().click()
+  await expect(detail).toBeHidden()
 
   // The period starts on those twelve months and stays in the address.
   const period = page.getByRole("region", { name: "Period" })
   const breakdown = page.getByRole("region", { name: "Expenses by Category" })
+  await tab("Categories").click()
   await expect(breakdown.getByRole("definition")).toHaveCount(4)
   await expect(breakdown.getByTestId("essential-split")).toBeVisible()
   await expect(breakdown.getByRole("listitem").filter({ hasText: "Uncategorised" })).toBeVisible()
   const thisMonth = await period.getByLabel("To").inputValue()
   await period.getByLabel("From").selectOption(thisMonth)
   await expect(period.getByLabel("To")).toHaveValue("")
+  await tab("Revenue and Expenses").click()
   await expect(trend.getByRole("button")).toHaveCount(1)
   await page.goto("/reports?from=2020-01")
+  // Month by month follows the period too: nothing happened in January 2020.
+  await tab("Month by month").click()
+  await expect(page.getByText("No Transactions in this period.")).toBeVisible()
+  await tab("Categories").click()
   await expect(breakdown).toContainText("No Expenses in this period.")
   await period.getByLabel("To").selectOption(thisMonth)
   await expect(page).toHaveURL(new RegExp(`from=2020-01&to=${thisMonth}`))
@@ -724,6 +769,7 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   // A long period scrolls inside its chart, never the page, on a phone too.
   await page.setViewportSize({ width: 375, height: 812 })
   await page.reload()
+  await tab("Revenue and Expenses").click()
   await trend.getByRole("heading").scrollIntoViewIfNeeded()
   await trend.getByText("Faded columns").scrollIntoViewIfNeeded()
   await expect(trend.getByRole("button").last()).toBeInViewport()
@@ -733,10 +779,12 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
   await page.reload()
   await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible()
+  await tab("Mês a mês").click()
   const mes = page.getByRole("region").filter({ hasText: "Taxa de poupança" }).first()
   await expect(mes).toContainText("Em curso")
   await expect(mes).toContainText("Poupança líquida")
   await expect(mes).toContainText("Movimentos por rever")
+  await tab("Receita e Despesa").click()
   const tendencia = page.getByRole("region", { name: "Receita e Despesa por mês" })
   const escolhido = tendencia.getByRole("group", { name: "Mês selecionado" })
   await expect(escolhido).toContainText("Receita")
@@ -744,11 +792,13 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await expect(tendencia.getByRole("button").last()).toHaveAccessibleName(
     /Receita .*€.*Despesa .*€/,
   )
+  await tab("Poupança líquida").click()
   await expect(
     page.getByRole("region", { name: "Poupança líquida por mês" }).getByRole("button").last(),
   ).toHaveAccessibleName(/Poupança líquida -\d.*€/)
   const periodo = page.getByRole("region", { name: "Período" })
   await expect(periodo.getByLabel("De", { exact: true })).toHaveValue("2020-01")
+  await tab("Categorias").click()
   const despesa = page.getByRole("region", { name: "Despesa por Categoria" })
   await expect(despesa).toContainText("Não essencial")
   await expect(despesa.getByRole("listitem").filter({ hasText: "Sem Categoria" })).toBeVisible()

@@ -1,8 +1,8 @@
 import type { CategorisationRule, Category, RuleProblem } from "@ballast/core"
 import { useState } from "react"
 import type { SubmitEvent } from "react"
-import { CategoryField } from "./category-field.tsx"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
+import { CategoryField } from "@/components/categories/category-field.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   Dialog,
@@ -150,6 +150,7 @@ function RuleForm({
           categories={categories}
           value={categoryId}
           onChange={setCategoryId}
+          placeholder={m.rule_choose_category()}
           describedBy={categoryProblem && "rule-category-problem"}
         />
         {categoryProblem && (

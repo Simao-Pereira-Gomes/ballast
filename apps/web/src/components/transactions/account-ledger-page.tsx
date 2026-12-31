@@ -37,12 +37,14 @@ import type { ImportOutcome } from "@/components/statement-import/import-dialog.
 import { ImportHistory } from "@/components/statement-import/import-history.tsx"
 import type { UndoOutcome } from "@/components/statement-import/import-history.tsx"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
+import { SearchField } from "@/components/shell/search-field.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { accountFigures } from "@/ui/account-figures.ts"
 import type { LineTransfer } from "@/server/functions/transfers.ts"
 import { categoryPath } from "@/ui/category-names.ts"
+import { fold } from "@/ui/filter-categories.ts"
 import { transactionTerms } from "@/ui/transaction-terms.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
 import { RuleOffer } from "@/components/rules/rule-offer.tsx"
@@ -140,6 +142,15 @@ export function AccountLedgerPage({
   const [linkOpen, setLinkOpen] = useState(false)
   const [linking, setLinking] = useState<Transaction>()
   const [transferGone, setTransferGone] = useState(false)
+  const [query, setQuery] = useState("")
+  const wanted = fold(query.trim())
+  const shown = transactions.filter((transaction) =>
+    [
+      transaction.description,
+      transaction.notes ?? "",
+      transaction.categoryId === null ? "" : categoryPath(categories, transaction.categoryId),
+    ].some((text) => fold(text).includes(wanted)),
+  )
   const transferOf = new Map(transfers.map((transfer) => [transfer.transactionId, transfer]))
   const opener = useRef<HTMLElement | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -332,6 +343,19 @@ export function AccountLedgerPage({
             </p>
           )}
         </output>
+        {transactions.length > 0 && (
+          <SearchField
+            label={m.transactions_filter()}
+            value={query}
+            onChange={setQuery}
+            className="mb-3 bg-card dark:bg-card"
+          />
+        )}
+        {transactions.length > 0 && shown.length === 0 && (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            {m.transactions_no_match()}
+          </p>
+        )}
         {transactions.length === 0 && investment ? (
           <CompactEmpty
             icon={<ReceiptText className="size-5" aria-hidden />}
@@ -348,9 +372,9 @@ export function AccountLedgerPage({
               {transactionTerms(account.role).emptyBody()}
             </p>
           </div>
-        ) : (
+        ) : shown.length === 0 ? null : (
           <ul className="divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-sm">
-            {transactions.map((transaction) => (
+            {shown.map((transaction) => (
               <li key={transaction.id}>
                 <TransactionRow
                   transaction={transaction}

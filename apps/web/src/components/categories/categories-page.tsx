@@ -1,6 +1,6 @@
 import type { Category, CategoryId } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeft, ChevronDown, ChevronRight, Plus } from "lucide-react"
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react"
 import { useRef, useState } from "react"
 import { SearchField } from "@/components/shell/search-field.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -9,6 +9,7 @@ import { categoryIcon } from "@/ui/category-icons.ts"
 import { categoryName, categoryPath, kindHeading } from "@/ui/category-names.ts"
 import { inTreeOrder } from "@/ui/category-tree.ts"
 import { filterCategories } from "@/ui/filter-categories.ts"
+import { CollapseAllButton, CollapseToggle, useCategoryCollapse } from "./category-collapse.tsx"
 import { CategoryDialog } from "./category-dialog.tsx"
 import type { CategoryActions, CategoryDialogMode } from "./category-dialog.tsx"
 
@@ -35,37 +36,11 @@ export function CategoriesPage({
   const opener = useRef<HTMLButtonElement | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const [query, setQuery] = useState("")
-  const [collapsed, setCollapsed] = useState<ReadonlySet<CategoryId>>(new Set())
 
-  const parents = new Set(categories.flatMap((c) => (c.parentId === null ? [] : [c.parentId])))
-  const allCollapsed = [...parents].every((id) => collapsed.has(id))
-  // A filter shows everything it matches, so nothing stays collapsed while there is one.
-  const filtering = query.trim() !== ""
-  const isHidden = (category: Category): boolean => {
-    if (filtering || category.parentId === null) return false
-    const parent = categories.find((c) => c.id === category.parentId)
-    return collapsed.has(category.parentId) || (parent !== undefined && isHidden(parent))
-  }
+  const collapse = useCategoryCollapse(categories, query)
   const shown = inTreeOrder(filterCategories(categories, query)).filter(
-    ({ category }) => !isHidden(category),
+    ({ category }) => !collapse.isHidden(category),
   )
-
-  // What was just added or moved must not vanish under a collapsed parent.
-  const reveal = (parentId: CategoryId | null) => {
-    const next = new Set(collapsed)
-    let id = parentId
-    while (id !== null) {
-      next.delete(id)
-      id = categories.find((c) => c.id === id)?.parentId ?? null
-    }
-    setCollapsed(next)
-  }
-
-  const toggle = (id: CategoryId) => {
-    const next = new Set(collapsed)
-    if (!next.delete(id)) next.add(id)
-    setCollapsed(next)
-  }
 
   const openDialog = (next: CategoryDialogMode, from: HTMLButtonElement) => {
     opener.current = from
@@ -107,21 +82,7 @@ export function CategoriesPage({
           onChange={setQuery}
           className="bg-card dark:bg-card"
         />
-        {parents.size > 0 && (
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-10 rounded-xl"
-              disabled={filtering}
-              onClick={() => {
-                setCollapsed(allCollapsed ? new Set() : parents)
-              }}
-            >
-              {allCollapsed ? m.categories_expand_all() : m.categories_collapse_all()}
-            </Button>
-          </div>
-        )}
+        <CollapseAllButton collapse={collapse} />
       </div>
 
       {shown.length === 0 && (
@@ -144,37 +105,13 @@ export function CategoriesPage({
                 .map(({ category, depth }) => {
                   const Icon = categoryIcon(category)
                   const path = categoryPath(categories, category.id)
-                  const expanded = filtering || !collapsed.has(category.id)
                   return (
                     <li
                       key={category.id}
                       className="flex items-center"
                       style={{ paddingLeft: `${depth * 1.5}rem` }}
                     >
-                      {parents.has(category.id) ? (
-                        <button
-                          type="button"
-                          aria-label={
-                            expanded
-                              ? m.categories_collapse({ name: path })
-                              : m.categories_expand({ name: path })
-                          }
-                          aria-expanded={expanded}
-                          disabled={filtering}
-                          onClick={() => {
-                            toggle(category.id)
-                          }}
-                          className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground outline-ring transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-40"
-                        >
-                          {expanded ? (
-                            <ChevronDown className="size-4" aria-hidden />
-                          ) : (
-                            <ChevronRight className="size-4" aria-hidden />
-                          )}
-                        </button>
-                      ) : (
-                        <span aria-hidden className="size-11 shrink-0" />
-                      )}
+                      <CollapseToggle collapse={collapse} id={category.id} name={path} />
                       <button
                         type="button"
                         aria-label={m.category_edit({ name: path })}
@@ -215,12 +152,13 @@ export function CategoriesPage({
         onOpenChange={setOpen}
         onAdd={async (details) => {
           const outcome = await onAdd(details)
-          if (outcome.ok) reveal(details.parentId)
+          // What was just added or moved must not vanish under a collapsed parent.
+          if (outcome.ok) collapse.reveal(details.parentId)
           return outcome
         }}
         onChange={async (category, changes) => {
           const outcome = await onChange(category, changes)
-          if (outcome.ok) reveal(changes.parentId)
+          if (outcome.ok) collapse.reveal(changes.parentId)
           return outcome
         }}
         onRemove={onRemove}
