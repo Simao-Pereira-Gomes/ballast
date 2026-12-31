@@ -87,7 +87,7 @@ const groupNames: readonly {
     hint: m.rule_group_later_hint,
     prefixes: ["targetAllocation.", "concentrationLimit"],
   },
-  { title: m.rule_group_eligibility, prefixes: ["reserveEligibility."] },
+  { title: m.rule_group_eligibility, compact: true, prefixes: ["reserveEligibility."] },
 ]
 
 export const ruleSetGroups = groupNames.map(({ title, hint, prefixes, compact = false }) => ({
