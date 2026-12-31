@@ -68,12 +68,14 @@ function FieldControl({
   value,
   problem,
   changed,
+  compact,
   onValueChange,
 }: Readonly<{
   field: RuleSetField
   value: string
   problem: RuleSetProblem | undefined
   changed: boolean
+  compact: boolean
   onValueChange: (value: string) => void
 }>) {
   const { label, hint } = parameterFor(field)
@@ -94,8 +96,7 @@ function FieldControl({
           min={field.min}
           max={field.max}
           signed={field.min < 0}
-          // The months the profile adds read better as lists than as blocks.
-          compact={/^(employment|dependent|income)Months\./.test(field.name)}
+          compact={compact}
           problem={message}
         />
       </div>
@@ -103,23 +104,28 @@ function FieldControl({
   }
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>
-        {label()}
-        {changed && <Changed />}
-      </Label>
-      <Input
-        id={id}
-        name={field.name}
-        autoComplete="off"
-        inputMode={field.kind === "count" ? "numeric" : "decimal"}
-        value={value}
-        onChange={(event) => {
-          onValueChange(keptInput(field, event.target.value))
-        }}
-        aria-invalid={problem !== undefined}
-        aria-describedby={cn(hint && `${id}-hint`, problem && `${id}-problem`) || undefined}
-        className="h-11 rounded-2xl bg-secondary px-4 tabular-nums dark:bg-secondary"
-      />
+      <div className={cn(compact ? "flex items-center justify-between gap-3" : "space-y-1")}>
+        <Label htmlFor={id}>
+          {label()}
+          {changed && <Changed />}
+        </Label>
+        <Input
+          id={id}
+          name={field.name}
+          autoComplete="off"
+          inputMode={field.kind === "count" ? "numeric" : "decimal"}
+          value={value}
+          onChange={(event) => {
+            onValueChange(keptInput(field, event.target.value))
+          }}
+          aria-invalid={problem !== undefined}
+          aria-describedby={cn(hint && `${id}-hint`, problem && `${id}-problem`) || undefined}
+          className={cn(
+            "h-11 rounded-2xl bg-secondary px-4 tabular-nums dark:bg-secondary",
+            compact && "h-10 w-28 shrink-0 rounded-xl px-3 text-right",
+          )}
+        />
+      </div>
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint()}
@@ -186,6 +192,7 @@ function RuleSetForm({
               value={values[field.name] ?? ""}
               problem={problems.find((found) => found.field === field.name)}
               changed={changed.has(field.name)}
+              compact={group.compact}
               onValueChange={(value) => {
                 setValues((current) => ({ ...current, [field.name]: value }))
                 setOutcome(undefined)

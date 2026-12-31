@@ -61,33 +61,39 @@ const groupNames: readonly {
   readonly hint?: () => string
   /** The start of the names of the fields in it. */
   readonly prefixes: readonly string[]
+  /** Whether its fields are listed as rows, label beside value. */
+  readonly compact?: true
 }[] = [
   { title: m.rule_group_operating, prefixes: ["operatingCashMonths"] },
   { title: m.allocation_starter_title, prefixes: ["starterReserveMonths"] },
   { title: m.allocation_debt_title, prefixes: ["highInterestAbove"] },
-  { title: m.rule_group_reserve, prefixes: ["reserveMonths."] },
+  { title: m.rule_group_reserve, compact: true, prefixes: ["reserveMonths."] },
   {
     title: m.rule_group_employment,
+    compact: true,
     hint: m.rule_group_modifiers_hint,
     prefixes: ["employmentMonths."],
   },
   {
     title: m.rule_group_household,
+    compact: true,
     hint: m.rule_group_modifiers_hint,
     prefixes: ["dependentMonths.", "incomeMonths."],
   },
-  { title: m.rule_group_ppr, hint: m.rule_group_ppr_hint, prefixes: ["ppr."] },
+  { title: m.rule_group_ppr, compact: true, hint: m.rule_group_ppr_hint, prefixes: ["ppr."] },
   {
     title: m.rule_group_investment,
+    compact: true,
     hint: m.rule_group_later_hint,
     prefixes: ["targetAllocation.", "concentrationLimit"],
   },
   { title: m.rule_group_eligibility, prefixes: ["reserveEligibility."] },
 ]
 
-export const ruleSetGroups = groupNames.map(({ title, hint, prefixes }) => ({
+export const ruleSetGroups = groupNames.map(({ title, hint, prefixes, compact = false }) => ({
   title,
   hint,
+  compact,
   fields: ruleSetFields.filter(({ name }) => prefixes.some((prefix) => name.startsWith(prefix))),
 }))
 
