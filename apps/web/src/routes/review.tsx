@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start"
 import { ReviewPage } from "../components/review/review-page.tsx"
 import { setCategories } from "../server/functions/categories.ts"
 import { confirmMatch, getReviewQueue, rejectMatch } from "../server/functions/review.ts"
+import { acceptProposedRule } from "../server/functions/rules.ts"
 import { confirmTransfer, rejectTransfer } from "../server/functions/transfers.ts"
 
 export const Route = createFileRoute("/review")({
@@ -16,6 +17,7 @@ function ReviewRoute() {
   const confirm = useServerFn(confirmMatch)
   const reject = useServerFn(rejectMatch)
   const categorise = useServerFn(setCategories)
+  const acceptRule = useServerFn(acceptProposedRule)
   const confirmPair = useServerFn(confirmTransfer)
   const rejectPair = useServerFn(rejectTransfer)
 
@@ -36,7 +38,12 @@ function ReviewRoute() {
       onCategorise={async (transactionIds, categoryId) => {
         const result = await categorise({ data: { transactionIds, categoryId } })
         await router.invalidate()
-        return { ok: result.ok }
+        return result
+      }}
+      onAcceptRule={async (details) => {
+        const result = await acceptRule({ data: details })
+        await router.invalidate()
+        return result
       }}
       onConfirm={decide(confirm)}
       onReject={decide(reject)}

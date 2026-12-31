@@ -9,7 +9,14 @@ import { importStatement, undoImport } from "../../src/server/imports.ts"
 import { confirmMatch } from "../../src/server/matches.ts"
 import { createOwner } from "../../src/server/owners.ts"
 import { previewReapplication, reapplyRules } from "../../src/server/reapplication.ts"
-import { createRule, deleteRule, editRule, listRules, moveRule } from "../../src/server/rules.ts"
+import {
+  acceptRule,
+  createRule,
+  deleteRule,
+  editRule,
+  listRules,
+  moveRule,
+} from "../../src/server/rules.ts"
 import {
   addManualTransaction,
   editManualTransaction,
@@ -59,6 +66,48 @@ const groceryEntry = (description = "Weekly shop") => ({
 })
 
 layer(TestDatabase)("Categorisation Rules", (it) => {
+  it.effect("offers a Rule after a categorisation by hand, without creating it", () =>
+    Effect.gen(function* () {
+      const { owner, account } = yield* setUp
+      yield* importStatement(owner, account.id, file)
+      const groceries = yield* categoryId(owner, "groceries")
+      const bought = line(yield* listTransactions(owner, account.id), "Compra Supermercado Exemplo")
+
+      expect(yield* categorise(owner, bought.id, groceries)).toEqual({
+        pattern: "supermercado exemplo",
+        categoryId: groceries,
+      })
+      expect(yield* patterns(owner)).toEqual([])
+      expect(yield* categorise(owner, bought.id, null)).toBeNull()
+    }),
+  )
+
+  it.effect("puts an accepted Rule first and leaves past lines as they were", () =>
+    Effect.gen(function* () {
+      const { owner, account } = yield* setUp
+      yield* addRule(owner, "compra", "shopping")
+      yield* importStatement(owner, account.id, file)
+      const groceries = yield* categoryId(owner, "groceries")
+      const before = yield* listTransactions(owner, account.id)
+
+      yield* acceptRule(owner, { pattern: "supermercado exemplo", categoryId: groceries })
+
+      expect(yield* patterns(owner)).toEqual(["supermercado exemplo", "compra"])
+      expect(yield* listTransactions(owner, account.id)).toEqual(before)
+    }),
+  )
+
+  it.effect("offers nothing when a Rule already gives the line that Category", () =>
+    Effect.gen(function* () {
+      const { owner, account } = yield* setUp
+      yield* addRule(owner, "supermercado", "groceries")
+      yield* importStatement(owner, account.id, file)
+      const bought = line(yield* listTransactions(owner, account.id), "Compra Supermercado Exemplo")
+
+      expect(yield* categorise(owner, bought.id, yield* categoryId(owner, "groceries"))).toBeNull()
+    }),
+  )
+
   it.effect("creates, edits and deletes Rules", () =>
     Effect.gen(function* () {
       const { owner } = yield* setUp
