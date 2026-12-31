@@ -265,7 +265,7 @@
   "review_match_reject": "Not the same",
   "review_match_gone": "That suggestion is no longer available, so nothing was changed.",
   "review_empty_title": "Nothing to review",
-  "review_empty_body": "Suggested Matches will appear here after an Import.",
+  "review_empty_body": "Uncategorised Transactions and suggested Matches will appear here.",
   "category_add": "Add Category",
   "category_picker_title": "Choose a Category",
   "category_picker_description": "For “{description}”.",
@@ -315,5 +315,17 @@
   "category_not_saved": "The Transaction had changed or been deleted, so the Category was not saved.",
   "category_filter": "Filter Categories",
   "category_list": "Categories",
-  "category_no_match": "No Category matches."
+  "category_no_match": "No Category matches.",
+  "review_uncategorised_title": "Uncategorised",
+  "review_uncategorised_intro": "Select lines to give them one Category together.",
+  "review_filter": "Filter by description",
+  "review_no_match": "No lines match the filter.",
+  "review_select_line": "Select {description}, {date}, {amount}",
+  "review_select_similar": "Select {count} similar",
+  "review_select_shown": "Select all shown",
+  "review_selected": "Selected: {count}",
+  "review_clear_selection": "Clear selection",
+  "review_categorise": "Categorise",
+  "review_categorise_summary": "Lines selected: {count}.",
+  "review_category_not_saved": "Some of those Transactions had changed or been deleted, so no Category was saved."
 }

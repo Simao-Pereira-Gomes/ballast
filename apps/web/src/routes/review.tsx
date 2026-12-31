@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { ReviewPage } from "../components/review/review-page.tsx"
+import { setCategories } from "../server/functions/categories.ts"
 import { confirmMatch, getReviewQueue, rejectMatch } from "../server/functions/review.ts"
 
 export const Route = createFileRoute("/review")({
@@ -9,10 +10,11 @@ export const Route = createFileRoute("/review")({
 })
 
 function ReviewRoute() {
-  const { items, accounts } = Route.useLoaderData()
+  const { items, accounts, categories } = Route.useLoaderData()
   const router = useRouter()
   const confirm = useServerFn(confirmMatch)
   const reject = useServerFn(rejectMatch)
+  const categorise = useServerFn(setCategories)
 
   // A suggestion that has gone (decided in another tab, or its Transactions changed) needs a fresh queue too.
   const decide =
@@ -26,6 +28,12 @@ function ReviewRoute() {
     <ReviewPage
       items={items}
       accounts={accounts}
+      categories={categories}
+      onCategorise={async (transactionIds, categoryId) => {
+        const result = await categorise({ data: { transactionIds, categoryId } })
+        await router.invalidate()
+        return { ok: result.ok }
+      }}
       onConfirm={decide(confirm)}
       onReject={decide(reject)}
     />

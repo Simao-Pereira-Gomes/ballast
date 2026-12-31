@@ -265,7 +265,7 @@
   "review_match_reject": "Não é o mesmo",
   "review_match_gone": "Esta sugestão já não está disponível, por isso nada foi alterado.",
   "review_empty_title": "Nada por rever",
-  "review_empty_body": "As correspondências sugeridas aparecem aqui depois de uma importação.",
+  "review_empty_body": "Os movimentos sem Categoria e as correspondências sugeridas aparecem aqui.",
   "category_add": "Escolher Categoria",
   "category_picker_title": "Escolher uma Categoria",
   "category_picker_description": "Para «{description}».",
@@ -315,5 +315,17 @@
   "category_not_saved": "O Movimento tinha sido alterado ou eliminado, por isso a Categoria não foi guardada.",
   "category_filter": "Filtrar Categorias",
   "category_list": "Categorias",
-  "category_no_match": "Nenhuma Categoria corresponde."
+  "category_no_match": "Nenhuma Categoria corresponde.",
+  "review_uncategorised_title": "Sem Categoria",
+  "review_uncategorised_intro": "Selecione movimentos para lhes dar uma Categoria em conjunto.",
+  "review_filter": "Filtrar por descrição",
+  "review_no_match": "Nenhum movimento corresponde ao filtro.",
+  "review_select_line": "Selecionar {description}, {date}, {amount}",
+  "review_select_similar": "Selecionar {count} semelhantes",
+  "review_select_shown": "Selecionar todos os visíveis",
+  "review_selected": "Selecionados: {count}",
+  "review_clear_selection": "Limpar seleção",
+  "review_categorise": "Categorizar",
+  "review_categorise_summary": "Movimentos selecionados: {count}.",
+  "review_category_not_saved": "Alguns desses movimentos tinham sido alterados ou eliminados, por isso nenhuma Categoria foi guardada."
 }
