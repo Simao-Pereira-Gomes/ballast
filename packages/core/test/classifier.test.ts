@@ -1,8 +1,17 @@
 import { Schema } from "effect"
 import { Result } from "effect"
 import { describe, expect, it } from "vitest"
-import { CategoryId, Money, OwnerId, RuleId, classify, decodeRuleDetails } from "../src/index.ts"
-import type { CategorisationRule, Category, CategoryKind } from "../src/index.ts"
+import {
+  CategoryId,
+  Money,
+  OwnerId,
+  RuleId,
+  TransactionId,
+  classify,
+  decodeRuleDetails,
+  reclassify,
+} from "../src/index.ts"
+import type { CategorisationRule, Category, CategoryKind, CategoryReason } from "../src/index.ts"
 
 const owner = Schema.decodeSync(OwnerId)("00000000-0000-4000-8000-000000000001")
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
@@ -105,5 +114,60 @@ describe("decodeRuleDetails", () => {
     const result = decodeRuleDetails(input)
 
     expect(Result.isFailure(result) && result.failure.problems).toEqual(problems)
+  })
+})
+
+const past = (
+  n: number,
+  description: string,
+  to: Category["id"] | null,
+  categoryReason: CategoryReason,
+  source: "import" | "manual" = "import",
+) => ({
+  id: Schema.decodeSync(TransactionId)(uuid(200 + n)),
+  ...spent(description),
+  source,
+  categoryId: to,
+  categoryReason,
+})
+
+describe("reclassify", () => {
+  const continente = rule(1, "continente", groceries)
+  const byRule = (ruleId: RuleId | null): CategoryReason => ({ source: "rule", ruleId })
+  const none: CategoryReason = { source: "none" }
+
+  it("gives uncategorised and Rule-categorised lines what the Rules say now", () => {
+    const uncategorised = past(1, "Continente Maia", null, none)
+    const moved = past(2, "Continente Porto", restaurants.id, byRule(rule(2, "x", restaurants).id))
+    const orphaned = past(3, "Continente Gaia", groceries.id, byRule(null))
+
+    expect(reclassify([uncategorised, moved, orphaned], [continente], categories)).toEqual(
+      [uncategorised, moved, orphaned].map(({ id }) => ({
+        transactionId: id,
+        categoryId: groceries.id,
+        categoryReason: byRule(continente.id),
+      })),
+    )
+  })
+
+  it("clears a Rule-categorised line that no Rule matches any more", () => {
+    const stale = past(1, "Pingo Doce", groceries.id, byRule(null))
+
+    expect(reclassify([stale], [continente], categories)).toEqual([
+      { transactionId: stale.id, categoryId: null, categoryReason: none },
+    ])
+  })
+
+  it("leaves what the Owner set or removed by hand, manual entries and unchanged lines", () => {
+    const manual: CategoryReason = { source: "manual" }
+    const lines = [
+      past(1, "Continente", restaurants.id, manual),
+      past(2, "Continente", null, manual),
+      past(3, "Continente", null, none, "manual"),
+      past(4, "Continente", groceries.id, byRule(continente.id)),
+      past(5, "Pingo Doce", null, none),
+    ]
+
+    expect(reclassify(lines, [continente], categories)).toEqual([])
   })
 })

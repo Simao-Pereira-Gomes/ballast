@@ -15,6 +15,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts.$accountId'
+import { Route as SettingsCategoriesRouteImport } from './routes/settings_.categories'
 import { Route as SettingsRulesRouteImport } from './routes/settings_.rules'
 
 const IndexRoute = IndexRouteImport.update({
@@ -47,6 +48,11 @@ const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
   path: '/accounts/$accountId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsCategoriesRoute = SettingsCategoriesRouteImport.update({
+  id: '/settings_/categories',
+  path: '/settings/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRulesRoute = SettingsRulesRouteImport.update({
   id: '/settings_/rules',
   path: '/settings/rules',
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/settings/categories': typeof SettingsCategoriesRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesByTo {
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/settings/categories': typeof SettingsCategoriesRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesById {
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/settings_/categories': typeof SettingsCategoriesRoute
   '/settings_/rules': typeof SettingsRulesRoute
 }
 export interface FileRouteTypes {
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/settings/categories'
     | '/settings/rules'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/settings/categories'
     | '/settings/rules'
   id:
     | '__root__'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/settings_/categories'
     | '/settings_/rules'
   fileRoutesById: FileRoutesById
 }
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   AccountsAccountIdRoute: typeof AccountsAccountIdRoute
+  SettingsCategoriesRoute: typeof SettingsCategoriesRoute
   SettingsRulesRoute: typeof SettingsRulesRoute
 }
 
@@ -165,6 +178,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsAccountIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/categories': {
+      id: '/settings_/categories'
+      path: '/settings/categories'
+      fullPath: '/settings/categories'
+      preLoaderRoute: typeof SettingsCategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/rules': {
       id: '/settings_/rules'
       path: '/settings/rules'
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   AccountsAccountIdRoute: AccountsAccountIdRoute,
+  SettingsCategoriesRoute: SettingsCategoriesRoute,
   SettingsRulesRoute: SettingsRulesRoute,
 }
 export const routeTree = rootRouteImport

@@ -3,9 +3,11 @@ import { useServerFn } from "@tanstack/react-start"
 import { RulesPage } from "../components/rules/rules-page.tsx"
 import {
   addRule,
+  applyRulesToPast,
   changeRule,
   getRulesPage,
   moveRule,
+  previewRuleReapplication,
   removeRule,
 } from "../server/functions/rules.ts"
 
@@ -21,6 +23,8 @@ function RulesRoute() {
   const change = useServerFn(changeRule)
   const move = useServerFn(moveRule)
   const remove = useServerFn(removeRule)
+  const preview = useServerFn(previewRuleReapplication)
+  const reapply = useServerFn(applyRulesToPast)
 
   const refreshAfter = async <R extends { readonly ok: boolean; readonly reason?: string }>(
     result: R,
@@ -41,6 +45,12 @@ function RulesRoute() {
         refreshAfter(await move({ data: { ruleId: rule.id, direction } }))
       }
       onDelete={async (rule) => refreshAfter(await remove({ data: { ruleId: rule.id } }))}
+      onPreviewReapply={() => preview()}
+      onReapply={async () => {
+        const applied = await reapply()
+        await router.invalidate()
+        return applied
+      }}
     />
   )
 }
