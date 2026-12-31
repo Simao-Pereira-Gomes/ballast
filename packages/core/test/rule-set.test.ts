@@ -27,7 +27,7 @@ describe("the default Rule Set", () => {
       not_employed: 3,
     })
     expect(defaultRuleSet.dependentMonths).toEqual({ each: 1, max: 3 })
-    expect(defaultRuleSet.incomeMonths).toEqual({ none: 3, one: 1, several: 0 })
+    expect(defaultRuleSet.incomeMonths).toEqual({ none: 3, one: 0, several: -1 })
   })
 
   it("treats a TAEG above 8% as High-Interest Debt, and a stock above 10% as concentrated", () => {

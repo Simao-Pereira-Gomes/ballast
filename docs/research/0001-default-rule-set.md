@@ -11,7 +11,7 @@ Dated **2026-12-31**. All sources accessed 2026-12-31. For issue #45. **The Owne
 | 3   | Base reserve months          | 6 (minimum 3, cap 12)                                                                      | Base: partly sourced. Minimum and cap: judgement |
 | 4a  | Employment type              | permanent 0, public_sector −1, fixed_term +2, self_employed +3, retired 0, not_employed +3 | Judgement                                        |
 | 4b  | Dependents                   | +1 each, at most +3                                                                        | Judgement                                        |
-| 4c  | Household incomes            | 0: +3; 1: +1; 2 or more: 0                                                                 | Judgement                                        |
+| 4c  | Household incomes            | 0: +3; 1: 0; 2 or more: −1                                                                 | Judgement                                        |
 | 5   | High-Interest Debt threshold | TAEG above 8.0%                                                                            | Judgement                                        |
 | 6   | Concentration Limit          | 10%                                                                                        | Judgement (loose EU fund-rule analogy)           |
 | 7   | PPR deduction                | 20%; cap €400 / €350 / €300 (under 35 / 35–50 / over 50)                                   | Sourced                                          |
@@ -29,6 +29,7 @@ Dated **2026-12-31**. All sources accessed 2026-12-31. For issue #45. **The Owne
 7. A term deposit counts only if it can be withdrawn early. Money market funds don't count. A certificates Account counts in full, lock-ins included, and the eligibility notes say so.
 8. PPR advice shows the age cap with a warning that the overall IRS limit (CIRS art. 78) may reduce it.
 9. A retired Owner's PPR cap is zero.
+10. One household income is the reference point (0), and two or more take a month off (−1). The Owner changed this from +1 and 0 on 2026-12-31, before the values first shipped.
 
 ## Which Orçamento do Estado applies
 
@@ -74,10 +75,10 @@ Dated **2026-12-31**. All sources accessed 2026-12-31. For issue #45. **The Owne
 | not_employed        | +3                   |
 | each dependent      | +1, total at most +3 |
 | 0 household incomes | +3                   |
-| 1 household income  | +1                   |
-| 2 or more           | 0                    |
+| 1 household income  | 0                    |
+| 2 or more           | −1                   |
 
-- **(c) All judgement.** Only the direction (less stable income and more responsibility mean more months) has secondary support. Example: self-employed, one income, three dependents = 6+3+3+1 = 13, capped to 12.
+- **(c) All judgement.** Only the direction (less stable income and more responsibility mean more months) has secondary support. Example: self-employed, one income, three dependents = 6+3+3+0 = 12.
 
 ## 5. High-Interest Debt threshold
 

@@ -52,7 +52,7 @@ layer(TestDatabase)("Allocation Status", (it) => {
         status: "ready",
         allocation: {
           operatingCash: { target: { amount: Money.eur(180_000n), provisional: true } },
-          reserve: { target: { months: 7, amount: Money.eur(840_000n), provisional: true } },
+          reserve: { target: { months: 6, amount: Money.eur(720_000n), provisional: true } },
         },
       })
     }),
@@ -100,7 +100,7 @@ layer(TestDatabase)("Allocation Status", (it) => {
                 uncategorised: Money.eur(10_000n),
                 instalments: Money.eur(20_000n),
               },
-              amount: Money.eur(210_000n),
+              amount: Money.eur(180_000n),
               provisional: false,
             },
           },

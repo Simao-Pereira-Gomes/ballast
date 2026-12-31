@@ -213,22 +213,22 @@ describe("reserveTarget", () => {
       baseMonths: 6,
       employment: { employmentType: "permanent", months: 0 },
       dependents: { count: 0, months: 0, atMost: false },
-      incomes: { count: 1, months: 1 },
+      incomes: { count: 1, months: 0 },
       adjustmentMonths: 0,
-      months: 7,
+      months: 6,
       limit: null,
       baseline: estimate,
-      amount: Money.eur(840_000n),
+      amount: Money.eur(720_000n),
       provisional: true,
     })
   })
 
   it.each([
-    ["public_sector", 6],
-    ["fixed_term", 9],
-    ["self_employed", 10],
-    ["retired", 7],
-    ["not_employed", 10],
+    ["public_sector", 5],
+    ["fixed_term", 8],
+    ["self_employed", 9],
+    ["retired", 6],
+    ["not_employed", 9],
   ] as const)("takes %s employment into account", (employmentType, months) => {
     expect(targetFor({ employmentType }).months).toBe(months)
   })
@@ -240,9 +240,9 @@ describe("reserveTarget", () => {
 
   it.each([
     [0, 9],
-    [1, 7],
-    [2, 6],
-    [4, 6],
+    [1, 6],
+    [2, 5],
+    [4, 5],
   ])("counts %i household incomes", (householdIncomes, months) => {
     expect(targetFor({ householdIncomes }).months).toBe(months)
   })
@@ -250,7 +250,7 @@ describe("reserveTarget", () => {
   it("keeps the months between three and twelve, after the adjustment", () => {
     expect(targetFor({ adjustmentMonths: -12 })).toMatchObject({ months: 3, limit: "minimum" })
     expect(targetFor({ adjustmentMonths: 12 })).toMatchObject({ months: 12, limit: "maximum" })
-    expect(targetFor({ adjustmentMonths: 5 })).toMatchObject({ months: 12, limit: null })
+    expect(targetFor({ adjustmentMonths: 5 })).toMatchObject({ months: 11, limit: null })
   })
 
   it("is provisional only when it rests on the estimate", () => {
@@ -314,7 +314,7 @@ const accountWith = (role: AccountRole, cents: bigint): AccountSummary => ({
 })
 
 describe("allocationStatus", () => {
-  // One month of 1 800 € in Operating Cash; a Reserve Target of 7 × 1 200 €.
+  // One month of 1 800 € in Operating Cash; a Reserve Target of 6 × 1 200 €.
   const operating = operatingCashTarget(defaultRuleSet, {
     source: "estimate",
     amount: Money.eur(180_000n),
@@ -336,7 +336,7 @@ describe("allocationStatus", () => {
     expect(status.reserve).toMatchObject({
       aboveOperatingCash: Money.eur(70_000n),
       current: Money.eur(570_000n),
-      gap: Money.eur(270_000n),
+      gap: Money.eur(150_000n),
     })
     expect(status.surplus).toEqual(Money.eur(0n))
   })
@@ -344,7 +344,7 @@ describe("allocationStatus", () => {
   it("never fills Operating Cash from the Reserve", () => {
     const status = statusOf([
       accountWith("operating_cash", 150_000n),
-      accountWith("reserve", 940_000n),
+      accountWith("reserve", 820_000n),
     ])
 
     expect(status.operatingCash.gap).toEqual(Money.eur(30_000n))

@@ -93,7 +93,7 @@ export const defaultRuleSet: RuleSet = {
     not_employed: 3,
   },
   dependentMonths: { each: 1, max: 3 },
-  incomeMonths: { none: 3, one: 1, several: 0 },
+  incomeMonths: { none: 3, one: 0, several: -1 },
   highInterestAbove: { basisPoints: 800 },
   concentrationLimit: { basisPoints: 1_000 },
   ppr: {
