@@ -33,6 +33,7 @@ const TransactionRow = Schema.Struct({
   importId: Schema.NullOr(ImportId),
   notes: Schema.NullOr(Schema.String),
   categoryId: Schema.NullOr(CategoryId),
+  essentialOverride: Schema.NullOr(Schema.Boolean),
 })
 
 export const decodeRows = (rows: unknown) =>
@@ -50,7 +51,7 @@ export const decodeRows = (rows: unknown) =>
 /** Postgres would hand back a `date` as a JS Date, so it's read as ISO text. */
 export const columns = `id, owner_id AS "ownerId", account_id AS "accountId", date::text AS date,
   amount_cents::text AS "amountCents", description, source, import_id AS "importId", notes,
-  category_id AS "categoryId"`
+  category_id AS "categoryId", essential_override AS "essentialOverride"`
 
 export const asTransactionId = (transactionId: string) =>
   Effect.fromOption(Schema.decodeUnknownOption(TransactionId)(transactionId)).pipe(

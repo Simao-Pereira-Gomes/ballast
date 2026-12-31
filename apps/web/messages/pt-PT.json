@@ -314,5 +314,12 @@
   "category_not_saved": "O Movimento tinha sido alterado ou eliminado, por isso a Categoria não foi guardada.",
   "category_filter": "Filtrar Categorias",
   "category_list": "Categorias",
-  "category_no_match": "Nenhuma Categoria corresponde."
+  "category_no_match": "Nenhuma Categoria corresponde.",
+  "essential_override_legend": "Essencial neste Movimento",
+  "essential_override_default": "Por omissão",
+  "essential_override_by_default": "A Categoria é Essencial por omissão.",
+  "essential_override_not_by_default": "A Categoria é Não essencial por omissão.",
+  "essential_override_no_default": "Ainda não há valor por omissão da Categoria.",
+  "essential_overridden": "{flag} (alterado)",
+  "essential_not_saved": "O Movimento tinha sido alterado ou eliminado, por isso a indicação de Essencial não foi guardada."
 }

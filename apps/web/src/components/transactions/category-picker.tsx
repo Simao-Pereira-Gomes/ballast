@@ -1,7 +1,8 @@
-import { fitsDirection } from "@ballast/core"
+import { fitsDirection, takesEssentialOverride } from "@ballast/core"
 import type { Category, CategoryId, CategoryKind, Transaction } from "@ballast/core"
 import { Check, Search } from "lucide-react"
 import { useState } from "react"
+import { SegmentedChoice } from "@/components/settings/segmented-choice.tsx"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
 import { Button } from "@/components/ui/button.tsx"
 import {
@@ -34,6 +35,7 @@ export function CategoryPicker({
   open,
   onOpenChange,
   onChoose,
+  onSetEssential,
   onCloseAutoFocus,
 }: Readonly<{
   /** Kept while the dialog closes, so its content doesn't change mid-animation. */
@@ -42,6 +44,11 @@ export function CategoryPicker({
   open: boolean
   onOpenChange: (open: boolean) => void
   onChoose: (transaction: Transaction, categoryId: CategoryId | null) => Promise<unknown>
+  /** Leaves the picker open when it works, showing the new value. */
+  onSetEssential: (
+    transaction: Transaction,
+    essential: boolean | null,
+  ) => Promise<{ readonly ok: boolean }>
   onCloseAutoFocus: (event: Event) => void
 }>) {
   if (transaction === undefined) return null
@@ -78,6 +85,10 @@ export function CategoryPicker({
             await onChoose(transaction, categoryId)
             onOpenChange(false)
           }}
+          onSetEssential={async (essential) => {
+            const outcome = await onSetEssential(transaction, essential)
+            if (!outcome.ok) onOpenChange(false)
+          }}
         />
       </DialogContent>
     </Dialog>
@@ -88,22 +99,27 @@ function CategoryChoices({
   transaction,
   categories,
   onChoose,
+  onSetEssential,
 }: Readonly<{
   transaction: Transaction
   categories: readonly Category[]
   onChoose: (categoryId: CategoryId | null) => Promise<void>
+  onSetEssential: (essential: boolean | null) => Promise<void>
 }>) {
   const [query, setQuery] = useState("")
   const [saving, setSaving] = useState(false)
 
-  const choose = async (categoryId: CategoryId | null) => {
+  const save = async (action: () => Promise<void>) => {
     setSaving(true)
     try {
-      await onChoose(categoryId)
+      await action()
     } finally {
       setSaving(false)
     }
   }
+  const choose = (categoryId: CategoryId | null) => save(() => onChoose(categoryId))
+
+  const current = categories.find((category) => category.id === transaction.categoryId)
 
   const fitting = categories.filter((category) => fitsDirection(category.kind, transaction.amount))
   const shown = filterCategories(fitting, query)
@@ -225,6 +241,25 @@ function CategoryChoices({
         ))}
       </fieldset>
 
+      {takesEssentialOverride(transaction.amount, current?.kind ?? null) && (
+        <div className="border-t border-border pt-3">
+          <SegmentedChoice
+            legend={m.essential_override_legend()}
+            description={essentialDefaultDescription(current?.essential ?? null)}
+            choices={[
+              { value: "default", label: m.essential_override_default() },
+              { value: "essential", label: m.category_essential() },
+              { value: "not_essential", label: m.category_not_essential() },
+            ]}
+            value={essentialChoice(transaction.essentialOverride)}
+            onChoose={(choice) => {
+              if (saving) return
+              void save(() => onSetEssential(choice === "default" ? null : choice === "essential"))
+            }}
+          />
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <EssentialDot />
@@ -244,6 +279,16 @@ function CategoryChoices({
       </div>
     </>
   )
+}
+
+const essentialChoice = (override: boolean | null) => {
+  if (override === null) return "default"
+  return override ? "essential" : "not_essential"
+}
+
+const essentialDefaultDescription = (essential: boolean | null): string => {
+  if (essential === null) return m.essential_override_no_default()
+  return essential ? m.essential_override_by_default() : m.essential_override_not_by_default()
 }
 
 /** Marks an Essential Expense Category; the footer says what the dot means. */

@@ -314,5 +314,12 @@
   "category_not_saved": "The Transaction had changed or been deleted, so the Category was not saved.",
   "category_filter": "Filter Categories",
   "category_list": "Categories",
-  "category_no_match": "No Category matches."
+  "category_no_match": "No Category matches.",
+  "essential_override_legend": "Essential for this Transaction",
+  "essential_override_default": "Default",
+  "essential_override_by_default": "The Category is Essential by default.",
+  "essential_override_not_by_default": "The Category is Non-essential by default.",
+  "essential_override_no_default": "There is no Category default yet.",
+  "essential_overridden": "{flag} (override)",
+  "essential_not_saved": "The Transaction had changed or been deleted, so the Essential flag was not saved."
 }

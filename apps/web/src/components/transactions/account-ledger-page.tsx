@@ -1,4 +1,4 @@
-import { directionOf } from "@ballast/core"
+import { directionOf, resolveEssential } from "@ballast/core"
 import type {
   AccountSummary,
   BalanceDiscrepancy,
@@ -70,6 +70,7 @@ export function AccountLedgerPage({
   onEdit,
   onDelete,
   onCategorise,
+  onSetEssential,
   onImport,
   onUndoImport,
   onAddHolding,
@@ -95,6 +96,10 @@ export function AccountLedgerPage({
     transaction: Transaction,
     categoryId: CategoryId | null,
   ) => Promise<{ readonly ok: boolean }>
+  onSetEssential: (
+    transaction: Transaction,
+    essential: boolean | null,
+  ) => Promise<{ readonly ok: boolean }>
   onImport: (file: File) => Promise<ImportOutcome>
   onUndoImport: (imported: Import) => Promise<UndoOutcome>
   onChangeAccount: (details: AccountFormDetails) => Promise<AccountOutcome>
@@ -111,7 +116,7 @@ export function AccountLedgerPage({
   const [alreadyGone, setAlreadyGone] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [categorising, setCategorising] = useState<Transaction>()
-  const [notSaved, setNotSaved] = useState(false)
+  const [notSaved, setNotSaved] = useState<"category" | "essential">()
   const opener = useRef<HTMLElement | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -292,9 +297,9 @@ export function AccountLedgerPage({
               {m.transaction_already_deleted()}
             </p>
           )}
-          {notSaved && (
+          {notSaved !== undefined && (
             <p className="mb-4 rounded-2xl bg-secondary px-5 py-3 text-sm text-secondary-foreground">
-              {m.category_not_saved()}
+              {notSaved === "category" ? m.category_not_saved() : m.essential_not_saved()}
             </p>
           )}
         </output>
@@ -323,7 +328,7 @@ export function AccountLedgerPage({
                   categories={categories}
                   onCategorise={() => {
                     rememberOpener()
-                    setNotSaved(false)
+                    setNotSaved(undefined)
                     setCategorising(transaction)
                     setPickerOpen(true)
                   }}
@@ -350,12 +355,18 @@ export function AccountLedgerPage({
 
       <CategoryPicker
         open={pickerOpen}
-        transaction={categorising}
+        // The latest copy, so a change made while the picker is open shows in it.
+        transaction={transactions.find((t) => t.id === categorising?.id) ?? categorising}
         categories={categories}
         onOpenChange={setPickerOpen}
         onChoose={async (transaction, categoryId) => {
           const outcome = await onCategorise(transaction, categoryId)
-          setNotSaved(!outcome.ok)
+          setNotSaved(outcome.ok ? undefined : "category")
+        }}
+        onSetEssential={async (transaction, essential) => {
+          const outcome = await onSetEssential(transaction, essential)
+          setNotSaved(outcome.ok ? undefined : "essential")
+          return outcome
         }}
         onCloseAutoFocus={onCloseAutoFocus}
       />
@@ -409,6 +420,12 @@ function TransactionRow({
   onCategorise: () => void
 }>) {
   const category = categories.find((c) => c.id === transaction.categoryId)
+  const { essential, overridden } = resolveEssential(transaction, category ?? null)
+  let flag: string | undefined
+  if (essential !== null) {
+    flag = essential ? m.category_essential() : m.category_not_essential()
+    if (overridden) flag = m.essential_overridden({ flag })
+  }
   const descriptionId = `transaction-${transaction.id}-description`
   return (
     <>
@@ -446,21 +463,14 @@ function TransactionRow({
           aria-describedby={descriptionId}
           onClick={onCategorise}
           className={cn(
-            "max-w-full truncate rounded-full px-3 py-1 text-xs font-medium outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2",
+            "max-w-full rounded-2xl px-3 py-1 text-left text-xs font-medium outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2",
             category === undefined
               ? "border border-dashed border-border text-muted-foreground"
               : "bg-secondary text-secondary-foreground",
           )}
         >
-          {category === undefined ? (
-            m.category_add()
-          ) : (
-            <>
-              {categoryPath(categories, category.id)}
-              {category.essential !== null &&
-                ` · ${category.essential ? m.category_essential() : m.category_not_essential()}`}
-            </>
-          )}
+          {category === undefined ? m.category_add() : categoryPath(categories, category.id)}
+          {flag !== undefined && ` · ${flag}`}
         </button>
       </div>
     </>

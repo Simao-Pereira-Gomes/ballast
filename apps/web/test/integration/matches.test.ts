@@ -4,7 +4,7 @@ import { layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { expect } from "vitest"
 import { createAccount } from "../../src/server/accounts.ts"
-import { categorise, listCategories } from "../../src/server/categories.ts"
+import { categorise, listCategories, setEssentialOverride } from "../../src/server/categories.ts"
 import { listCheckpoints } from "../../src/server/checkpoints.ts"
 import { importStatement, undoImport } from "../../src/server/imports.ts"
 import { confirmMatch, listMatchSuggestions, rejectMatch } from "../../src/server/matches.ts"
@@ -284,14 +284,17 @@ layer(TestDatabase)("Matches", (it) => {
       const category = categories.find((c) => c.starterKey === "other_expenses")?.id ?? null
       expect(category).not.toBeNull()
       yield* categorise(owner, manual.id, category)
+      yield* setEssentialOverride(owner, manual.id, true)
 
       yield* confirmMatch(owner, manual.id, bank.id)
       const merged = (yield* listTransactions(owner, account.id)).find((t) => t.id === bank.id)
       expect(merged?.categoryId).toBe(category)
+      expect(merged?.essentialOverride).toBe(true)
 
       yield* undoImport(owner, importId)
       const restored = yield* listTransactions(owner, account.id)
       expect(restored.map((t) => t.categoryId)).toEqual([category])
+      expect(restored.map((t) => t.essentialOverride)).toEqual([true])
     }),
   )
 })
