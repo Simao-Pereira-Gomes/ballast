@@ -3,6 +3,7 @@ import {
   HoldingNotFound,
   ImportNotFound,
   InvalidAccount,
+  InvalidCategory,
   InvalidHolding,
   InvalidImport,
   InvalidTransaction,
@@ -11,13 +12,15 @@ import {
 } from "@ballast/core"
 import { Effect } from "effect"
 
-type Fixable = InvalidAccount | InvalidTransaction | InvalidHolding | InvalidImport
+type Fixable =
+  InvalidAccount | InvalidTransaction | InvalidHolding | InvalidImport | InvalidCategory
 
 const isFixable = (error: unknown): error is Fixable =>
   error instanceof InvalidAccount ||
   error instanceof InvalidTransaction ||
   error instanceof InvalidHolding ||
-  error instanceof InvalidImport
+  error instanceof InvalidImport ||
+  error instanceof InvalidCategory
 
 /** What an action acted on and that may since have gone, e.g. deleted in another tab. */
 type Gone =
