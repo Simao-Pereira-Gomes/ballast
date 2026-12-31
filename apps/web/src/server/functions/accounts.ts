@@ -15,6 +15,7 @@ export type { AccountProblem } from "@ballast/core"
 const TermsForm = {
   interestRate: Schema.optionalKey(Schema.String),
   repaidInInstalments: Schema.optionalKey(Schema.String),
+  paidInFull: Schema.optionalKey(Schema.String),
 }
 
 /** The shape a form submits; the Accounts service checks the rules. */

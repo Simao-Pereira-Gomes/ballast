@@ -301,13 +301,16 @@ describe("totalBaseline", () => {
 
 let accounts = 0
 const accountWith = (role: AccountRole, cents: bigint): AccountSummary => ({
-  id: account(`b${(accounts += 1)}`.padStart(2, "0")),
+  id: Schema.decodeSync(AccountId)(
+    `00000000-0000-4000-8000-b${String((accounts += 1)).padStart(11, "0")}`,
+  ),
   ownerId: owner,
   name: role,
   role,
   currency: "EUR",
   interestRate: null,
   repaidInInstalments: false,
+  paidInFull: false,
   archived: false,
   balance: Money.eur(cents),
   valuation: null,
@@ -321,7 +324,12 @@ describe("allocationStatus", () => {
   })
   const reserve = reserveTarget(defaultRuleSet, profile, estimate)
   const statusOf = (held: readonly AccountSummary[]) =>
-    allocationStatus({ accounts: held, operatingCash: operating, reserve })
+    allocationStatus({
+      ruleSet: defaultRuleSet,
+      accounts: held,
+      operatingCash: operating,
+      reserve,
+    })
 
   it("counts Operating Cash above its target as Reserve", () => {
     const status = statusOf([
@@ -378,5 +386,111 @@ describe("allocationStatus", () => {
 
   it("is the Rule Set's months of total Expenses for Operating Cash", () => {
     expect(operating).toMatchObject({ months: 1, amount: Money.eur(180_000n), provisional: true })
+  })
+})
+
+// A Reserve Target of 6 × 1 200 € and a Starter Reserve of 1 200 €.
+describe("allocationStatus, debt steps", () => {
+  const operating = operatingCashTarget(defaultRuleSet, {
+    source: "estimate",
+    amount: Money.eur(100_000n),
+  })
+  const reserve = reserveTarget(defaultRuleSet, profile, estimate)
+  const statusOf = (holdings: readonly AccountSummary[]) =>
+    allocationStatus({
+      ruleSet: defaultRuleSet,
+      accounts: holdings,
+      operatingCash: operating,
+      reserve,
+    })
+  const debt = (
+    owed: bigint,
+    basisPoints: number | null,
+    { paidInFull = false } = {},
+  ): AccountSummary => ({
+    ...accountWith("liability", -owed),
+    interestRate: basisPoints === null ? null : { basisPoints },
+    paidInFull,
+  })
+
+  it("fills the Starter Reserve from the Reserve first", () => {
+    const status = statusOf([accountWith("reserve", 80_000n), debt(200_000n, 1800)])
+
+    expect(status.starterReserve).toMatchObject({
+      target: Money.eur(120_000n),
+      current: Money.eur(80_000n),
+      gap: Money.eur(40_000n),
+      provisional: true,
+    })
+    expect(status.highInterestDebt).toMatchObject({
+      owed: Money.eur(200_000n),
+      payable: Money.eur(0n),
+      remaining: Money.eur(200_000n),
+    })
+    expect(status.reserve.current).toEqual(Money.eur(80_000n))
+  })
+
+  it("has nothing in the Starter Reserve while the Reserve is overdrawn", () => {
+    const status = statusOf([accountWith("reserve", -50_000n), debt(200_000n, 1800)])
+
+    expect(status.starterReserve).toMatchObject({
+      current: Money.eur(0n),
+      gap: Money.eur(120_000n),
+    })
+    expect(status.highInterestDebt.payable).toEqual(Money.eur(0n))
+    expect(status.reserve.current).toEqual(Money.eur(-50_000n))
+  })
+
+  it("puts money above the Starter Reserve towards the debt before the Reserve", () => {
+    const status = statusOf([accountWith("reserve", 500_000n), debt(200_000n, 1800)])
+
+    expect(status.highInterestDebt).toMatchObject({
+      payable: Money.eur(200_000n),
+      remaining: Money.eur(0n),
+    })
+    expect(status.reserve).toMatchObject({
+      current: Money.eur(300_000n),
+      usedOnDebt: Money.eur(200_000n),
+      gap: Money.eur(420_000n),
+    })
+  })
+
+  it("leaves a Surplus only after the debt and the Reserve Target", () => {
+    const status = statusOf([
+      accountWith("operating_cash", 100_000n),
+      accountWith("reserve", 1_000_000n),
+      debt(100_000n, 1800),
+    ])
+
+    expect(status.surplus).toEqual(Money.eur(180_000n))
+  })
+
+  it("counts only rates strictly above the threshold, highest first", () => {
+    const atThreshold = debt(10_000n, 800)
+    const car = debt(20_000n, 801)
+    const dearest = debt(30_000n, 2200)
+
+    const { highInterestDebt } = statusOf([atThreshold, car, dearest])
+
+    expect(highInterestDebt.accounts).toEqual([dearest, car])
+    expect(highInterestDebt.owed).toEqual(Money.eur(50_000n))
+  })
+
+  it("lists debt with no rate without counting it", () => {
+    const unknown = debt(10_000n, null)
+
+    const { highInterestDebt } = statusOf([unknown, debt(0n, null)])
+
+    expect(highInterestDebt).toMatchObject({ owed: Money.eur(0n), unrated: [unknown] })
+  })
+
+  it("leaves out a card paid in full, and a Liability in credit", () => {
+    const { highInterestDebt } = statusOf([
+      debt(30_000n, 1800, { paidInFull: true }),
+      debt(30_000n, null, { paidInFull: true }),
+      debt(-5_000n, 1800),
+    ])
+
+    expect(highInterestDebt).toMatchObject({ owed: Money.eur(0n), accounts: [], unrated: [] })
   })
 })

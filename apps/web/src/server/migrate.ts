@@ -15,6 +15,7 @@ import transferMemory from "./migrations/0013_transfer_memory.ts"
 import financialProfile from "./migrations/0014_financial_profile.ts"
 import ruleSets from "./migrations/0015_rule_sets.ts"
 import repaidInInstalments from "./migrations/0016_repaid_in_instalments.ts"
+import paidInFull from "./migrations/0017_paid_in_full.ts"
 
 const applyMigrations = Migrator.make({})
 
@@ -37,6 +38,7 @@ export const migrate = applyMigrations({
     "0014_financial_profile": financialProfile,
     "0015_rule_sets": ruleSets,
     "0016_repaid_in_instalments": repaidInInstalments,
+    "0017_paid_in_full": paidInFull,
   }),
   table: "schema_migration",
 })

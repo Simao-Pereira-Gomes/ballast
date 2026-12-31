@@ -140,4 +140,42 @@ layer(TestDatabase)("Allocation Status", (it) => {
       })
     }),
   )
+
+  it.effect("puts Reserve money above the Starter Reserve towards active High-Interest Debt", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      yield* saveFinancialProfile(owner, today, profile)
+      const savings = yield* open(owner, "Savings", "reserve")
+      yield* move(owner, savings.id, "2026-12-01", "inflow", "5000")
+      for (const [name, interestRate, paidInFull] of [
+        ["Loan", "12", undefined],
+        ["Card", "20", "on"],
+        ["Old loan", "15", undefined],
+      ] as const) {
+        const debt = yield* createAccount(owner, {
+          name,
+          role: "liability",
+          currency: "EUR",
+          interestRate,
+          paidInFull,
+        })
+        yield* move(owner, debt.id, "2026-12-01", "outflow", "2000")
+        if (name === "Old loan") yield* archiveAccount(owner, debt.id)
+      }
+
+      // A Starter Reserve of one month of 1 200.
+      expect(yield* allocationStatusOf(owner, today)).toMatchObject({
+        status: "ready",
+        allocation: {
+          starterReserve: { current: Money.eur(120_000n), gap: Money.eur(0n) },
+          highInterestDebt: {
+            owed: Money.eur(200_000n),
+            payable: Money.eur(200_000n),
+            accounts: [{ name: "Loan" }],
+          },
+          reserve: { current: Money.eur(300_000n) },
+        },
+      })
+    }),
+  )
 })

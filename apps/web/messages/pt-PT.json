@@ -542,5 +542,21 @@
   "allocation_surplus_title": "Excedente investível",
   "allocation_surplus_explanation": "O que excede o Objetivo de reserva, menos o que faltar em Dinheiro corrente. É o que pode passar para Investimento.",
   "total_baseline_title": "Despesas mensais",
-  "total_baseline_average": "Média mensal"
+  "total_baseline_average": "Média mensal",
+  "paid_in_full": "Paga na totalidade todos os meses",
+  "paid_in_full_hint": "Para um cartão que liquida sempre: o que deve não é tratado como dívida a abater.",
+  "allocation_starter_title": "Reserva inicial",
+  "allocation_starter_purpose": "Uma primeira almofada, para um pequeno imprevisto não o levar de volta às dívidas.",
+  "allocation_starter_explanation": "Meses de Despesa essencial: {months}. É a primeira parte da Reserva, não é dinheiro à parte.",
+  "allocation_debt_title": "Dívida de juro elevado",
+  "allocation_debt_purpose": "Pagá-la é um ganho garantido, por isso vem antes da Reserva completa.",
+  "allocation_debt_none": "Não tem Dívida de juro elevado.",
+  "allocation_debt_owed": "Em dívida",
+  "allocation_debt_payable": "Pode pagar já",
+  "allocation_debt_remaining": "Fica em dívida",
+  "allocation_debt_threshold": "Conta uma taxa de juro acima de {rate}. Pague primeiro a mais cara.",
+  "allocation_debt_unrated": "Sem taxa de juro registada, por isso não contam:",
+  "allocation_debt_add_rate": "Indicar a taxa de {name}",
+  "allocation_used_on_debt": "Reservado para a Dívida de juro elevado",
+  "allocation_debt_none_known": "Nenhuma Dívida com taxa registada é de juro elevado."
 }

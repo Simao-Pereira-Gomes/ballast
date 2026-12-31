@@ -7,6 +7,7 @@ import { resolveEssential } from "./category.ts"
 import type { Category } from "./category.ts"
 import { firstCompleteMonth, hasEnoughHistory } from "./financial-profile.ts"
 import type { EmploymentType, FinancialProfile } from "./financial-profile.ts"
+import type { InterestRate } from "./interest-rate.ts"
 import * as Money from "./money.ts"
 import type { RuleSet } from "./rule-set.ts"
 import type { Transaction } from "./transaction.ts"
@@ -284,10 +285,41 @@ export interface AllocationStep<Target> {
   readonly accounts: readonly AccountSummary[]
 }
 
+/** The first slice of the Reserve, filled before any debt is paid down. */
+export interface StarterReserve {
+  /** Months of the Essential Baseline it holds. */
+  readonly months: number
+  readonly target: Money.Money
+  readonly current: Money.Money
+  readonly gap: Money.Money
+  /** Whether the target rests on the Owner's estimate. */
+  readonly provisional: boolean
+}
+
+export interface HighInterestDebt {
+  /** A rate strictly above this is what counts. */
+  readonly threshold: InterestRate
+  /** Owed on Liabilities rated above the Rule Set's threshold. */
+  readonly owed: Money.Money
+  /** How much of it the Reserve can pay now, without touching the Starter Reserve. */
+  readonly payable: Money.Money
+  /** What would still be owed after that. */
+  readonly remaining: Money.Money
+  /** The Liabilities that make up `owed`, the dearest first. */
+  readonly accounts: readonly AccountSummary[]
+  /** Liabilities owing money with no rate recorded, so not known to be High-Interest Debt. */
+  readonly unrated: readonly AccountSummary[]
+}
+
 /** Where the Owner's money stands against the Allocation Waterfall right now. */
 export interface AllocationStatus {
   readonly operatingCash: AllocationStep<OperatingCashTarget>
+  readonly starterReserve: StarterReserve
+  readonly highInterestDebt: HighInterestDebt
+  /** `current` is what stays in the Reserve once the payable debt is paid. */
   readonly reserve: AllocationStep<ReserveTarget> & {
+    /** The part of the Reserve's money that goes to High-Interest Debt first. */
+    readonly usedOnDebt: Money.Money
     /** The part of `current` that is Operating Cash above its target. */
     readonly aboveOperatingCash: Money.Money
   }
@@ -298,12 +330,19 @@ export interface AllocationStatus {
 const gapTo = (target: Money.Money, current: Money.Money) =>
   notBelowZero(Money.subtract(target, current))
 
+const smaller = (a: Money.Money, b: Money.Money) => (a.cents < b.cents ? a : b)
+
+/** What a Liability owes: its balance with the sign flipped. */
+const owedOn = (account: AccountSummary) => Money.negate(account.balance)
+
 /** `accounts` are the Owner's active ones; archived ones are left to the caller. */
 export const allocationStatus = ({
+  ruleSet,
   accounts,
   operatingCash,
   reserve,
 }: {
+  readonly ruleSet: RuleSet
   readonly accounts: readonly AccountSummary[]
   readonly operatingCash: OperatingCashTarget
   readonly reserve: ReserveTarget
@@ -317,7 +356,30 @@ export const allocationStatus = ({
   const operatingCurrent = balanceOf(operatingAccounts)
   const aboveOperatingCash = notBelowZero(Money.subtract(operatingCurrent, operatingCash.amount))
   const operatingGap = gapTo(operatingCash.amount, operatingCurrent)
-  const reserveCurrent = Money.add(balanceOf(reserveAccounts), aboveOperatingCash)
+  const saved = Money.add(balanceOf(reserveAccounts), aboveOperatingCash)
+
+  const starterTarget = smaller(
+    Money.eur(reserve.baseline.amount.cents * BigInt(ruleSet.starterReserveMonths)),
+    reserve.amount,
+  )
+  const starterCurrent = smaller(notBelowZero(saved), starterTarget)
+
+  // A card cleared every month is not debt to pay down, whatever its rate.
+  const debts = withRole("liability").filter(
+    (account) => !account.paidInFull && owedOn(account).cents > 0n,
+  )
+  const dear = debts
+    .flatMap((account) => {
+      const rate = account.interestRate?.basisPoints
+      return rate !== undefined && rate > ruleSet.highInterestAbove.basisPoints
+        ? [{ account, rate }]
+        : []
+    })
+    .toSorted((a, b) => b.rate - a.rate)
+    .map(({ account }) => account)
+  const owed = total(dear.map(owedOn))
+  const payable = smaller(notBelowZero(Money.subtract(saved, starterTarget)), owed)
+  const reserveCurrent = Money.subtract(saved, payable)
 
   return {
     operatingCash: {
@@ -326,7 +388,23 @@ export const allocationStatus = ({
       gap: operatingGap,
       accounts: operatingAccounts,
     },
+    starterReserve: {
+      months: ruleSet.starterReserveMonths,
+      target: starterTarget,
+      current: starterCurrent,
+      gap: gapTo(starterTarget, starterCurrent),
+      provisional: reserve.provisional,
+    },
+    highInterestDebt: {
+      threshold: ruleSet.highInterestAbove,
+      owed,
+      payable,
+      remaining: Money.subtract(owed, payable),
+      accounts: dear,
+      unrated: debts.filter((account) => account.interestRate === null),
+    },
     reserve: {
+      usedOnDebt: payable,
       target: reserve,
       current: reserveCurrent,
       gap: gapTo(reserve.amount, reserveCurrent),

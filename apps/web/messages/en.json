@@ -542,5 +542,21 @@
   "allocation_surplus_title": "Investable Surplus",
   "allocation_surplus_explanation": "What is above the Reserve Target, less anything Operating Cash is short. This is what you can move into Investment.",
   "total_baseline_title": "All Expenses, per month",
-  "total_baseline_average": "Average per month"
+  "total_baseline_average": "Average per month",
+  "paid_in_full": "Paid in full every month",
+  "paid_in_full_hint": "For a card you always clear: what it owes is not treated as debt to pay down.",
+  "allocation_starter_title": "Starter Reserve",
+  "allocation_starter_purpose": "A first cushion, so a small emergency doesn’t put you back into debt.",
+  "allocation_starter_explanation": "Months of the Essential Baseline: {months}. It is the first part of your Reserve, not separate money.",
+  "allocation_debt_title": "High-Interest Debt",
+  "allocation_debt_purpose": "Paying it off is a guaranteed return, so it comes before the full Reserve.",
+  "allocation_debt_none": "You have no High-Interest Debt.",
+  "allocation_debt_owed": "Owed",
+  "allocation_debt_payable": "Can pay now",
+  "allocation_debt_remaining": "Still owed",
+  "allocation_debt_threshold": "An interest rate above {rate} counts. Pay the dearest first.",
+  "allocation_debt_unrated": "No interest rate recorded, so these are not counted:",
+  "allocation_debt_add_rate": "Add the rate of {name}",
+  "allocation_used_on_debt": "Set aside for High-Interest Debt",
+  "allocation_debt_none_known": "No Liability with a recorded rate counts as High-Interest Debt."
 }

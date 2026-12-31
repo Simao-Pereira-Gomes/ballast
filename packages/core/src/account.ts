@@ -31,8 +31,8 @@ const NewAccountSchema = Schema.Struct({
 
 /**
  * The terms that only make sense for some Roles: today, a Liability's optional
- * interest rate (`null` on every other Role) and whether it is repaid in
- * instalments (`false` on every other Role). An Investment's Asset Mix comes
+ * interest rate (`null` on every other Role), whether it is repaid in
+ * instalments and whether it is paid in full (both `false` on every other Role). An Investment's Asset Mix comes
  * from its Holdings instead (ADR 0007).
  */
 export interface AccountTerms {
@@ -42,6 +42,8 @@ export interface AccountTerms {
    * Expense. Not for a card, whose purchases already count.
    */
   readonly repaidInInstalments: boolean
+  /** A card cleared every month: what it owes is never debt to pay down. */
+  readonly paidInFull: boolean
 }
 
 /** What the Owner may change about an Account after opening it. */
@@ -114,6 +116,7 @@ const checkTerms = (role: AccountRole | undefined, input: unknown) => ({
   interestRate: role === "liability" ? checkInterestRate(input) : Result.succeed(null),
   // A ticked checkbox submits "on"; an unticked one submits nothing.
   repaidInInstalments: role === "liability" && formText(input, "repaidInInstalments") === "on",
+  paidInFull: role === "liability" && formText(input, "paidInFull") === "on",
 })
 
 const decodeWith =
@@ -122,7 +125,7 @@ const decodeWith =
     const base = Schema.decodeUnknownResult(schema)(input, { errors: "all" })
     // An unknown Role has no terms to check; the Role problem is enough.
     const role = Schema.decodeUnknownOption(AccountRole)(field(input, "role"))
-    const { interestRate, repaidInInstalments } = checkTerms(
+    const { interestRate, repaidInInstalments, paidInFull } = checkTerms(
       role._tag === "Some" ? role.value : undefined,
       input,
     )
@@ -131,6 +134,7 @@ const decodeWith =
         ...base.success,
         interestRate: interestRate.success,
         repaidInInstalments,
+        paidInFull,
       })
     }
     const problems: AccountProblem[] = Result.isFailure(base)

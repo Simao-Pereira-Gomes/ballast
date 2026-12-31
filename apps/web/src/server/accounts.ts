@@ -21,6 +21,7 @@ const AccountRow = Schema.Struct({
   currency: Money.Currency,
   interestRateBp: Schema.NullOr(Schema.Number),
   repaidInInstalments: Schema.Boolean,
+  paidInFull: Schema.Boolean,
   archived: Schema.Boolean,
 })
 
@@ -72,14 +73,16 @@ const accountColumns = (table: string) =>
   `${table}.id, ${table}.owner_id AS "ownerId", ${table}.name, ${table}.role,
   ${table}.currency, ${table}.interest_rate_bp AS "interestRateBp",
   ${table}.repaid_in_instalments AS "repaidInInstalments",
+  ${table}.paid_in_full AS "paidInFull",
   ${table}.archived_at IS NOT NULL AS archived`
 
 const columns = accountColumns("account")
 
 /** The terms as column values: `null` where the Role has none. */
-const termColumns = ({ interestRate, repaidInInstalments }: AccountTerms) => ({
+const termColumns = ({ interestRate, repaidInInstalments, paidInFull }: AccountTerms) => ({
   interestRateBp: interestRate?.basisPoints ?? null,
   repaidInInstalments,
+  paidInFull,
 })
 
 const asAccountId = (accountId: string) =>
@@ -107,9 +110,9 @@ export const createAccount = (ownerId: OwnerId, input: unknown) =>
     const accounts = yield* decodeAccounts(
       yield* sql`
         INSERT INTO account (owner_id, name, role, currency, interest_rate_bp,
-                             repaid_in_instalments)
+                             repaid_in_instalments, paid_in_full)
         VALUES (${ownerId}, ${details.name}, ${details.role}, ${details.currency},
-                ${terms.interestRateBp}, ${terms.repaidInInstalments})
+                ${terms.interestRateBp}, ${terms.repaidInInstalments}, ${terms.paidInFull})
         RETURNING ${sql.literal(columns)}
       `,
     )
@@ -146,7 +149,8 @@ export const changeAccount = (ownerId: OwnerId, accountId: string, input: unknow
         SET name = ${changes.name},
             role = ${changes.role},
             interest_rate_bp = ${terms.interestRateBp},
-            repaid_in_instalments = ${terms.repaidInInstalments}
+            repaid_in_instalments = ${terms.repaidInInstalments},
+            paid_in_full = ${terms.paidInFull}
         WHERE owner_id = ${ownerId} AND id = ${id}
         RETURNING ${sql.literal(columns)}
       `,

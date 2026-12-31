@@ -54,6 +54,7 @@ export const allocationStatusOf = (ownerId: OwnerId, date: Temporal.PlainDate) =
     return {
       status: "ready",
       allocation: allocationStatus({
+        ruleSet,
         accounts: active,
         operatingCash: operatingCashTarget(ruleSet, total),
         reserve: reserveTarget(ruleSet, profile, essential),

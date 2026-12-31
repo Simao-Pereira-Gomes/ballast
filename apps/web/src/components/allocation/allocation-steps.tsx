@@ -1,9 +1,8 @@
-import { formatMonth } from "@ballast/core"
+import { Money, formatMonth } from "@ballast/core"
 import type {
   AccountSummary,
   AllocationStatus,
   EssentialBaseline,
-  Money,
   ReserveTarget,
   TotalBaseline,
 } from "@ballast/core"
@@ -12,6 +11,7 @@ import type { ReactNode } from "react"
 import { m } from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
 import { accountRoleLabel } from "@/ui/account-role.ts"
+import { formatInterestRate } from "@/ui/account-terms.ts"
 import { employmentLabel } from "@/ui/employment-type.ts"
 import { formatMoney } from "@/ui/format.ts"
 
@@ -136,7 +136,12 @@ function Baseline({ baseline }: Readonly<{ baseline: EssentialBaseline }>) {
 function AccountBalances({
   accounts,
   above,
-}: Readonly<{ accounts: readonly AccountSummary[]; above?: Money.Money }>) {
+  usedOnDebt,
+}: Readonly<{
+  accounts: readonly AccountSummary[]
+  above?: Money.Money
+  usedOnDebt?: Money.Money
+}>) {
   return (
     <Step title={m.allocation_money_title()}>
       {accounts.length === 0 && (above === undefined || above.cents === 0n) && (
@@ -148,6 +153,9 @@ function AccountBalances({
         ))}
         {above !== undefined && (
           <Line label={m.allocation_above_operating()} value={formatMoney(above)} />
+        )}
+        {usedOnDebt !== undefined && usedOnDebt.cents > 0n && (
+          <Line label={m.allocation_used_on_debt()} value={formatMoney(Money.negate(usedOnDebt))} />
         )}
       </dl>
     </Step>
@@ -173,25 +181,32 @@ function Provisional() {
   )
 }
 
-/** One waterfall step: its target, what it holds, what is missing, and why. */
+function Details({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <details className="mt-4">
+      <summary className="cursor-pointer text-sm font-medium text-primary">
+        {m.allocation_how()}
+      </summary>
+      <div className="mt-3 space-y-4">{children}</div>
+    </details>
+  )
+}
+
+/** One waterfall step: what it is for and where it stands. */
 function StepCard({
   id,
   title,
   purpose,
-  target,
-  current,
-  gap,
-  provisional,
+  figures,
+  provisional = false,
   children,
 }: Readonly<{
   id: string
   title: string
   purpose: string
-  target: Money.Money
-  current: Money.Money
-  gap: Money.Money
-  provisional: boolean
-  children: ReactNode
+  figures?: readonly (readonly [label: string, value: Money.Money])[]
+  provisional?: boolean
+  children?: ReactNode
 }>) {
   return (
     <section aria-labelledby={id} className={cardClassName}>
@@ -202,63 +217,158 @@ function StepCard({
         {provisional && <Provisional />}
       </div>
       <p className="mt-1 text-sm text-muted-foreground">{purpose}</p>
-      <dl className="mt-4 grid grid-cols-3 gap-3">
-        <Figure label={m.allocation_step_target()} value={target} />
-        <Figure label={m.allocation_step_current()} value={current} />
-        <Figure label={m.allocation_step_gap()} value={gap} />
-      </dl>
+      {figures && (
+        <dl className="mt-4 grid grid-cols-3 gap-3">
+          {figures.map(([label, value]) => (
+            <Figure key={label} label={label} value={value} />
+          ))}
+        </dl>
+      )}
       {provisional && (
         <p className="mt-3 text-sm text-muted-foreground">{m.reserve_provisional_hint()}</p>
       )}
-      <details className="mt-4">
-        <summary className="cursor-pointer text-sm font-medium text-primary">
-          {m.allocation_how()}
-        </summary>
-        <div className="mt-3 space-y-4">{children}</div>
-      </details>
+      {children}
     </section>
+  )
+}
+
+const targetFigures = (target: Money.Money, current: Money.Money, gap: Money.Money) =>
+  [
+    [m.allocation_step_target(), target],
+    [m.allocation_step_current(), current],
+    [m.allocation_step_gap(), gap],
+  ] as const
+
+function DebtStep({
+  debt,
+  threshold,
+}: Readonly<{ debt: AllocationStatus["highInterestDebt"]; threshold: string }>) {
+  const any = debt.accounts.length > 0
+  return (
+    <StepCard
+      id="step-debt"
+      title={m.allocation_debt_title()}
+      purpose={
+        any
+          ? m.allocation_debt_purpose()
+          : debt.unrated.length > 0
+            ? m.allocation_debt_none_known()
+            : m.allocation_debt_none()
+      }
+      {...(any && {
+        figures: [
+          [m.allocation_debt_owed(), debt.owed],
+          [m.allocation_debt_payable(), debt.payable],
+          [m.allocation_debt_remaining(), debt.remaining],
+        ] as const,
+      })}
+    >
+      {debt.unrated.length > 0 && (
+        <div className="mt-3 text-sm">
+          <p className="text-muted-foreground">{m.allocation_debt_unrated()}</p>
+          <ul className="mt-1 space-y-1">
+            {debt.unrated.map((account) => (
+              <li key={account.id}>
+                <Link
+                  to="/accounts/$accountId"
+                  params={{ accountId: account.id }}
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  {m.allocation_debt_add_rate({ name: account.name })}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {any && (
+        <Details>
+          <p className="text-sm text-muted-foreground">
+            {m.allocation_debt_threshold({ rate: threshold })}
+          </p>
+          <dl className="text-sm">
+            {debt.accounts.map((account) => (
+              <Line
+                key={account.id}
+                label={
+                  account.interestRate
+                    ? `${account.name} · ${formatInterestRate(account.interestRate)}`
+                    : account.name
+                }
+                value={formatMoney(Money.negate(account.balance))}
+              />
+            ))}
+          </dl>
+        </Details>
+      )}
+    </StepCard>
   )
 }
 
 /** The Allocation Waterfall's steps, in the order money fills them. */
 export function AllocationSteps({ allocation }: Readonly<{ allocation: AllocationStatus }>) {
-  const { operatingCash, reserve, surplus } = allocation
+  const { operatingCash, starterReserve, highInterestDebt, reserve, surplus } = allocation
   return (
     <>
       <StepCard
         id="step-operating-cash"
         title={accountRoleLabel("operating_cash")}
         purpose={m.allocation_operating_purpose()}
-        target={operatingCash.target.amount}
-        current={operatingCash.current}
-        gap={operatingCash.gap}
+        figures={targetFigures(
+          operatingCash.target.amount,
+          operatingCash.current,
+          operatingCash.gap,
+        )}
         provisional={operatingCash.target.provisional}
       >
-        <p className="text-sm text-muted-foreground">
-          {m.allocation_operating_months({ months: operatingCash.target.months })}
-        </p>
-        <Total baseline={operatingCash.target.baseline} />
-        <AccountBalances accounts={operatingCash.accounts} />
+        <Details>
+          <p className="text-sm text-muted-foreground">
+            {m.allocation_operating_months({ months: operatingCash.target.months })}
+          </p>
+          <Total baseline={operatingCash.target.baseline} />
+          <AccountBalances accounts={operatingCash.accounts} />
+        </Details>
       </StepCard>
+      <StepCard
+        id="step-starter"
+        title={m.allocation_starter_title()}
+        purpose={m.allocation_starter_purpose()}
+        figures={targetFigures(starterReserve.target, starterReserve.current, starterReserve.gap)}
+        provisional={starterReserve.provisional}
+      >
+        <Details>
+          <p className="text-sm text-muted-foreground">
+            {m.allocation_starter_explanation({ months: starterReserve.months })}
+          </p>
+        </Details>
+      </StepCard>
+      <DebtStep
+        debt={highInterestDebt}
+        threshold={formatInterestRate(highInterestDebt.threshold)}
+      />
       <StepCard
         id="step-reserve"
         title={accountRoleLabel("reserve")}
         purpose={m.allocation_reserve_purpose()}
-        target={reserve.target.amount}
-        current={reserve.current}
-        gap={reserve.gap}
+        figures={targetFigures(reserve.target.amount, reserve.current, reserve.gap)}
         provisional={reserve.target.provisional}
       >
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {m.reserve_sum({
-            months: reserve.target.months,
-            baseline: formatMoney(reserve.target.baseline.amount),
-            amount: formatMoney(reserve.target.amount),
-          })}
-        </p>
-        <Months target={reserve.target} />
-        <Baseline baseline={reserve.target.baseline} />
-        <AccountBalances accounts={reserve.accounts} above={reserve.aboveOperatingCash} />
+        <Details>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {m.reserve_sum({
+              months: reserve.target.months,
+              baseline: formatMoney(reserve.target.baseline.amount),
+              amount: formatMoney(reserve.target.amount),
+            })}
+          </p>
+          <Months target={reserve.target} />
+          <Baseline baseline={reserve.target.baseline} />
+          <AccountBalances
+            accounts={reserve.accounts}
+            above={reserve.aboveOperatingCash}
+            usedOnDebt={reserve.usedOnDebt}
+          />
+        </Details>
       </StepCard>
       <section aria-labelledby="step-surplus" className={cardClassName}>
         <div className="flex items-center justify-between gap-3">

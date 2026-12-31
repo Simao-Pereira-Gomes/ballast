@@ -18,7 +18,7 @@ const problemsOf = (result: Result.Result<unknown, { readonly problems: readonly
 const newAccountProblems = (input: unknown) => problemsOf(decodeNewAccount(input))
 const changeProblems = (input: unknown) => problemsOf(decodeAccountChanges(input))
 
-const noTerms = { interestRate: null, repaidInInstalments: false }
+const noTerms = { interestRate: null, repaidInInstalments: false, paidInFull: false }
 
 describe("decodeNewAccount", () => {
   it("accepts valid details, trimming the name", () => {
@@ -145,6 +145,7 @@ describe("figures by Role", () => {
     currency: "EUR",
     interestRate: null,
     repaidInInstalments: false,
+    paidInFull: false,
     archived: false,
     balance: Money.eur(balanceCents),
     valuation:
@@ -187,5 +188,16 @@ describe("repaid in instalments", () => {
       Result.getOrThrow(decodeAccountChanges({ name: "Card", role: "liability" }))
         .repaidInInstalments,
     ).toBe(false)
+  })
+})
+
+describe("paid in full", () => {
+  const card = { name: "Card", role: "liability", paidInFull: "on" }
+
+  it("is a choice only a Liability has", () => {
+    expect(Result.getOrThrow(decodeAccountChanges(card)).paidInFull).toBe(true)
+    expect(Result.getOrThrow(decodeAccountChanges({ ...card, role: "reserve" })).paidInFull).toBe(
+      false,
+    )
   })
 })
