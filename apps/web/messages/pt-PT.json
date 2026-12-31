@@ -441,5 +441,13 @@
   "reports_to": "Até",
   "reports_same_month": "O mesmo mês",
   "reports_uncategorised": "Sem Categoria",
-  "reports_no_expenses": "Sem Despesa neste período."
+  "reports_no_expenses": "Sem Despesa neste período.",
+  "categories_collapse": "Recolher {name}",
+  "categories_expand": "Expandir {name}",
+  "categories_collapse_all": "Recolher todas",
+  "categories_expand_all": "Expandir todas",
+  "rules_filter": "Filtrar Regras",
+  "rules_no_match": "Nenhuma Regra corresponde.",
+  "transfer_window_fewer": "Menos dias",
+  "transfer_window_more": "Mais dias"
 }

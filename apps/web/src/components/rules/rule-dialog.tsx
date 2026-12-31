@@ -1,6 +1,7 @@
 import type { CategorisationRule, Category, RuleProblem } from "@ballast/core"
 import { useState } from "react"
 import type { SubmitEvent } from "react"
+import { CategoryField } from "./category-field.tsx"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
 import { Button } from "@/components/ui/button.tsx"
 import {
@@ -14,7 +15,6 @@ import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { m } from "@/paraglide/messages.js"
 import type { RuleFormDetails } from "@/server/functions/rules.ts"
-import { categoryPath, kindHeading } from "@/ui/category-names.ts"
 import { ruleProblemMessage } from "@/ui/rule-problems.ts"
 
 export type RuleOutcome =
@@ -142,30 +142,16 @@ function RuleForm({
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="rule-category">{m.rule_category()}</Label>
-        <select
+        <Label id="rule-category-label" htmlFor="rule-category">
+          {m.rule_category()}
+        </Label>
+        <CategoryField
           id="rule-category"
+          categories={categories}
           value={categoryId}
-          onChange={(event) => {
-            setCategoryId(event.target.value)
-          }}
-          aria-invalid={categoryProblem !== undefined}
-          aria-describedby={categoryProblem && "rule-category-problem"}
-          className={fieldClassName}
-        >
-          <option value="">{m.rule_choose_category()}</option>
-          {(["expense", "revenue"] as const).map((kind) => (
-            <optgroup key={kind} label={kindHeading[kind]()}>
-              {categories
-                .filter((category) => category.kind === kind)
-                .map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {categoryPath(categories, category.id)}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
+          onChange={setCategoryId}
+          describedBy={categoryProblem && "rule-category-problem"}
+        />
         {categoryProblem && (
           <p id="rule-category-problem" className="text-sm text-destructive">
             {ruleProblemMessage(categoryProblem)}

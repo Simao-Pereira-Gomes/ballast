@@ -2,9 +2,11 @@ import type { CategorisationRule, Category } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
 import { ArrowDown, ArrowUp, ChevronLeft, Pencil, Plus } from "lucide-react"
 import { useState } from "react"
+import { SearchField } from "@/components/shell/search-field.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
 import { categoryPath } from "@/ui/category-names.ts"
+import { fold } from "@/ui/filter-categories.ts"
 import { ReapplyDialog } from "./reapply-dialog.tsx"
 import type { ReapplyCounts } from "./reapply-dialog.tsx"
 import { RuleDialog } from "./rule-dialog.tsx"
@@ -35,6 +37,16 @@ export function RulesPage({
   const [editing, setEditing] = useState<CategorisationRule>()
   const [gone, setGone] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [query, setQuery] = useState("")
+
+  const wanted = fold(query.trim())
+  // Priority is a place among all the Rules, so it can't be changed in a filtered list.
+  const filtering = wanted !== ""
+  const shown = rules.filter(
+    (rule) =>
+      fold(rule.pattern).includes(wanted) ||
+      fold(categoryPath(categories, rule.categoryId)).includes(wanted),
+  )
 
   const openDialog = (rule: CategorisationRule | undefined) => {
     setEditing(rule)
@@ -84,53 +96,69 @@ export function RulesPage({
         )}
       </output>
 
+      {rules.length > 0 && (
+        <div className="mt-4">
+          <SearchField
+            label={m.rules_filter()}
+            value={query}
+            onChange={setQuery}
+            className="bg-card dark:bg-card"
+          />
+        </div>
+      )}
+
+      {rules.length > 0 && shown.length === 0 && (
+        <p className="py-10 text-center text-sm text-muted-foreground">{m.rules_no_match()}</p>
+      )}
       {rules.length === 0 ? (
         <p className="mt-10 text-center text-muted-foreground">{m.rules_empty()}</p>
       ) : (
-        <ol
-          aria-label={m.rules_title()}
-          className="mt-4 divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-sm"
-        >
-          {rules.map((rule, index) => (
-            <li key={rule.id} className="flex flex-wrap items-center justify-end gap-2 px-5 py-3">
-              {/* A line of its own on phones, where the buttons would leave the text no room. */}
-              <div className="min-w-0 basis-full break-words sm:basis-0 sm:grow">
-                <p className="font-semibold">{m.rule_contains({ pattern: rule.pattern })}</p>
-                <p className="text-sm text-muted-foreground">
-                  {categoryPath(categories, rule.categoryId)}
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                className="size-10 rounded-xl"
-                aria-label={m.rule_move_up({ pattern: rule.pattern })}
-                disabled={moving || index === 0}
-                onClick={() => void move(rule, "up")}
-              >
-                <ArrowUp aria-hidden />
-              </Button>
-              <Button
-                variant="ghost"
-                className="size-10 rounded-xl"
-                aria-label={m.rule_move_down({ pattern: rule.pattern })}
-                disabled={moving || index === rules.length - 1}
-                onClick={() => void move(rule, "down")}
-              >
-                <ArrowDown aria-hidden />
-              </Button>
-              <Button
-                variant="ghost"
-                className="size-10 rounded-xl"
-                aria-label={m.rule_edit({ pattern: rule.pattern })}
-                onClick={() => {
-                  openDialog(rule)
-                }}
-              >
-                <Pencil aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ol>
+        shown.length > 0 && (
+          <ol
+            aria-label={m.rules_title()}
+            className="mt-4 divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-sm"
+          >
+            {shown.map((rule, index) => (
+              <li key={rule.id} className="flex flex-wrap items-center justify-end gap-2 px-5 py-3">
+                {/* A line of its own on phones, where the buttons would leave the text no room. */}
+                <div className="min-w-0 basis-full break-words sm:basis-0 sm:grow">
+                  <p className="font-semibold">{m.rule_contains({ pattern: rule.pattern })}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {categoryPath(categories, rule.categoryId)}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  className="size-10 rounded-xl"
+                  aria-label={m.rule_move_up({ pattern: rule.pattern })}
+                  disabled={moving || filtering || index === 0}
+                  onClick={() => void move(rule, "up")}
+                >
+                  <ArrowUp aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="size-10 rounded-xl"
+                  aria-label={m.rule_move_down({ pattern: rule.pattern })}
+                  disabled={moving || filtering || index === rules.length - 1}
+                  onClick={() => void move(rule, "down")}
+                >
+                  <ArrowDown aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="size-10 rounded-xl"
+                  aria-label={m.rule_edit({ pattern: rule.pattern })}
+                  onClick={() => {
+                    openDialog(rule)
+                  }}
+                >
+                  <Pencil aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ol>
+        )
       )}
 
       <RuleDialog

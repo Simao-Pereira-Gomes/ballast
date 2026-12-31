@@ -1,11 +1,8 @@
 import { maxTransferWindowDays, minTransferWindowDays } from "@ballast/core"
+import { Minus, Plus } from "lucide-react"
 import { useId, useState } from "react"
+import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
-
-const choices = Array.from(
-  { length: maxTransferWindowDays - minTransferWindowDays + 1 },
-  (_, index) => minTransferWindowDays + index,
-)
 
 /** How many days apart the two sides of a suggested Transfer can be. */
 export function TransferWindowSetting({
@@ -13,39 +10,61 @@ export function TransferWindowSetting({
   onChoose,
 }: Readonly<{ days: number; onChoose: (days: number) => Promise<void> }>) {
   const id = useId()
-  const [saving, setSaving] = useState<number>()
+  // Shown until `days` catches up: the save returns before the page has the new value.
+  const [chosen, setChosen] = useState<number>()
+  const saving = chosen !== undefined && chosen !== days
+  if (chosen !== undefined && !saving) setChosen(undefined)
+  const shown = chosen ?? days
 
-  const choose = async (chosen: number) => {
-    setSaving(chosen)
+  const choose = async (next: number) => {
+    if (saving) return
+    setChosen(next)
     try {
-      await onChoose(chosen)
-    } finally {
-      setSaving(undefined)
+      await onChoose(next)
+    } catch (error) {
+      setChosen(undefined)
+      throw error
     }
   }
 
+  // `aria-disabled` rather than `disabled`, so a button keeps the focus at either end.
+  const step = (label: string, by: -1 | 1, atEnd: boolean) => (
+    <Button
+      type="button"
+      variant="secondary"
+      className="size-11 rounded-full aria-disabled:opacity-40"
+      aria-label={label}
+      aria-disabled={atEnd}
+      onClick={() => {
+        if (!atEnd) void choose(shown + by)
+      }}
+    >
+      {by < 0 ? <Minus aria-hidden /> : <Plus aria-hidden />}
+    </Button>
+  )
+
   return (
-    <div>
-      <label htmlFor={id} className="text-lg font-semibold">
-        {m.transfer_window()}
-      </label>
-      <p id={`${id}-description`} className="mt-1 text-sm text-muted-foreground">
-        {m.transfer_window_description()}
-      </p>
-      <select
-        id={id}
-        aria-describedby={`${id}-description`}
-        value={saving ?? days}
-        disabled={saving !== undefined}
-        onChange={(event) => void choose(Number(event.target.value))}
-        className="mt-4 h-11 w-full rounded-2xl bg-secondary px-4 text-base outline-ring focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        {choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {choice === 1 ? m.transfer_window_one_day() : m.transfer_window_days({ days: choice })}
-          </option>
-        ))}
-      </select>
-    </div>
+    <fieldset
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-description`}
+      aria-busy={saving}
+      className="flex flex-wrap items-center justify-between gap-4"
+    >
+      <div className="min-w-0 basis-56 grow">
+        <h2 id={`${id}-title`} className="text-lg font-semibold">
+          {m.transfer_window()}
+        </h2>
+        <p id={`${id}-description`} className="mt-1 text-sm text-muted-foreground">
+          {m.transfer_window_description()}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        {step(m.transfer_window_fewer(), -1, shown <= minTransferWindowDays)}
+        <output className="min-w-20 text-center text-lg font-semibold tabular-nums">
+          {shown === 1 ? m.transfer_window_one_day() : m.transfer_window_days({ days: shown })}
+        </output>
+        {step(m.transfer_window_more(), 1, shown >= maxTransferWindowDays)}
+      </div>
+    </fieldset>
   )
 }

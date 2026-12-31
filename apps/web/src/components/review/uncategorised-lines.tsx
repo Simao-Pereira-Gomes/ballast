@@ -159,7 +159,7 @@ export function UncategorisedLines({
                 <div className="mt-1 ml-9 flex flex-wrap gap-2">
                   {group.length > 1 && (
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       className="h-8 rounded-full px-3 text-xs"
                       onClick={() => {
                         select(group)
@@ -169,7 +169,7 @@ export function UncategorisedLines({
                     </Button>
                   )}
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     className="h-8 rounded-full px-3 text-xs"
                     onClick={() => {
                       setTransferring(line)

@@ -1,8 +1,9 @@
 import { fitsDirection, takesEssentialOverride } from "@ballast/core"
 import type { Category, CategoryId, Transaction } from "@ballast/core"
-import { Check, Search } from "lucide-react"
+import { Check } from "lucide-react"
 import { useState } from "react"
 import { SegmentedChoice } from "@/components/settings/segmented-choice.tsx"
+import { SearchField } from "@/components/shell/search-field.tsx"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
 import { Button } from "@/components/ui/button.tsx"
 import {
@@ -12,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
-import { Input } from "@/components/ui/input.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { categoryIcon } from "@/ui/category-icons.ts"
@@ -152,23 +152,7 @@ function CategoryChoices({
 
   return (
     <>
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-          }}
-          autoComplete="off"
-          aria-label={m.category_filter()}
-          placeholder={m.category_filter()}
-          className="h-12 rounded-2xl bg-secondary pl-11 text-base md:text-base dark:bg-secondary"
-        />
-      </div>
+      <SearchField label={m.category_filter()} value={query} onChange={setQuery} />
 
       <fieldset
         aria-label={m.category_list()}

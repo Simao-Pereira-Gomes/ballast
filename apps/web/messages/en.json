@@ -441,5 +441,13 @@
   "reports_to": "To",
   "reports_same_month": "Same month",
   "reports_uncategorised": "Uncategorised",
-  "reports_no_expenses": "No Expenses in this period."
+  "reports_no_expenses": "No Expenses in this period.",
+  "categories_collapse": "Collapse {name}",
+  "categories_expand": "Expand {name}",
+  "categories_collapse_all": "Collapse all",
+  "categories_expand_all": "Expand all",
+  "rules_filter": "Filter Rules",
+  "rules_no_match": "No Rule matches.",
+  "transfer_window_fewer": "Fewer days",
+  "transfer_window_more": "More days"
 }

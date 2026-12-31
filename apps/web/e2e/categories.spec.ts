@@ -80,3 +80,42 @@ test.describe("in a pt-PT browser", () => {
     await expect(page.getByText("Alimentação › Restaurantes")).toBeVisible()
   })
 })
+
+test("the Owner collapses and filters the Categories", async ({ page }) => {
+  await page.goto("/settings/categories")
+  const category = (path: string) => page.getByRole("button", { name: `Edit ${path}`, exact: true })
+
+  await page.getByRole("button", { name: "Collapse Housing" }).click()
+  await expect(category("Housing › Rent")).toBeHidden()
+  await expect(category("Housing")).toBeVisible()
+  await expect(category("Food › Groceries")).toBeVisible()
+  await page.getByRole("button", { name: "Expand Housing" }).click()
+  await expect(category("Housing › Rent")).toBeVisible()
+
+  await page.getByRole("button", { name: "Collapse all" }).click()
+  await expect(category("Housing › Rent")).toBeHidden()
+  await expect(category("Food › Groceries")).toBeHidden()
+
+  // Filtering shows what matches, collapsed or not.
+  const filter = page.getByRole("searchbox", { name: "Filter Categories" })
+  await filter.fill("rent")
+  await expect(category("Housing › Rent")).toBeVisible()
+  await expect(category("Food")).toBeHidden()
+  await filter.fill("zzz")
+  await expect(page.getByText("No Category matches.")).toBeVisible()
+  await filter.fill("")
+  await expect(category("Housing › Rent")).toBeHidden()
+
+  // A Category added under a collapsed parent is shown.
+  await page.getByRole("button", { name: "New Category" }).click()
+  const add = page.getByRole("dialog", { name: "New Category" })
+  await add.getByLabel("Name").fill("Folded")
+  await add.getByLabel("Inside").selectOption({ label: "Food" })
+  await add.getByRole("button", { name: "Save" }).click()
+  await expect(category("Food › Folded")).toBeVisible()
+  await expect(category("Housing › Rent")).toBeHidden()
+
+  await page.getByRole("button", { name: "Collapse all" }).click()
+  await page.getByRole("button", { name: "Expand all" }).click()
+  await expect(category("Food › Groceries")).toBeVisible()
+})

@@ -611,16 +611,42 @@ test("the Owner confirms, undoes and relinks a Transfer, and sets its day window
   await expect(ledger.getByText("From Pocket out")).toBeVisible()
 
   await page.goto("/settings")
-  const window = page.getByLabel("Transfer day window")
-  await expect(window).toHaveValue("3")
-  await window.selectOption("7")
-  await expect(window).toBeEnabled()
+  const window = page.getByRole("group", { name: "Transfer day window" })
+  const value = window.getByRole("status")
+  const fewer = window.getByRole("button", { name: "Fewer days" })
+  await expect(value).toHaveText("3 days")
+  await fewer.click()
+  await expect(value).toHaveText("2 days")
+  await fewer.click()
+  await expect(value).toHaveText("1 day")
+  await expect(fewer).toBeDisabled()
+  // Every value the number takes, to catch it flicking back while a choice is saved.
+  await value.evaluate((output) => {
+    const seen: string[] = [output.textContent]
+    Object.assign(output, { seen })
+    new MutationObserver(() => {
+      if (output.textContent !== seen.at(-1)) seen.push(output.textContent)
+    }).observe(output, { subtree: true, childList: true, characterData: true })
+  })
+  const stepUpTo = async (last: number, days = 2): Promise<void> => {
+    await window.getByRole("button", { name: "More days" }).click()
+    await expect(value).toHaveText(`${days} days`)
+    await expect(window).toHaveAttribute("aria-busy", "false")
+    if (days < last) await stepUpTo(last, days + 1)
+  }
+  await stepUpTo(7)
+  expect(await value.evaluate((output): unknown => Reflect.get(output, "seen"))).toEqual([
+    "1 day",
+    ...[2, 3, 4, 5, 6, 7].map((days) => `${days} days`),
+  ])
   await page.reload()
-  await expect(window).toHaveValue("7")
+  await expect(value).toHaveText("7 days")
 
   await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
   await page.reload()
-  await expect(page.getByLabel("Intervalo para transferências internas")).toHaveValue("7")
+  await expect(
+    page.getByRole("group", { name: "Intervalo para transferências internas" }).getByRole("status"),
+  ).toHaveText("7 dias")
   await page.goto("/")
   await page.getByRole("link", { name: /Pocket out/ }).click()
   await expect(page.getByText("Para Pocket in")).toBeVisible()

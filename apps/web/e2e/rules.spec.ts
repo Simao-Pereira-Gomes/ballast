@@ -1,12 +1,18 @@
 import { expect, test } from "@playwright/test"
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { portuguese, workbookOf } from "../test/integration/workbooks.ts"
+
+/** Opens the Rule dialog's Category field and picks one by its full path. */
+const chooseCategory = async (dialog: Locator, category: string) => {
+  await dialog.getByRole("button", { name: /^Categor(y|ia) / }).click()
+  await dialog.getByRole("button", { name: category, exact: true }).click()
+}
 
 const addRule = async (page: Page, pattern: string, category: string) => {
   await page.getByRole("button", { name: "Add Rule" }).click()
   const dialog = page.getByRole("dialog", { name: "Add a Rule" })
   await dialog.getByLabel("Description contains").fill(pattern)
-  await dialog.getByLabel("Category").selectOption({ label: category })
+  await chooseCategory(dialog, category)
   await dialog.getByRole("button", { name: "Save" }).click()
   await expect(dialog).toBeHidden()
 }
@@ -102,7 +108,7 @@ test.describe("in a pt-PT browser", () => {
     await page.getByRole("button", { name: "Adicionar Regra" }).click()
     const dialog = page.getByRole("dialog", { name: "Adicionar uma Regra" })
     await dialog.getByLabel("A descrição contém").fill("padaria")
-    await dialog.getByLabel("Categoria").selectOption({ label: "Alimentação › Supermercado" })
+    await chooseCategory(dialog, "Alimentação › Supermercado")
     await dialog.getByRole("button", { name: "Guardar" }).click()
     await expect(dialog).toBeHidden()
     await expect(page.getByText("A descrição contém «padaria»")).toBeVisible()
@@ -226,4 +232,41 @@ test.describe("a Rule offer in a pt-PT browser", () => {
     await page.goto("/settings/rules")
     await expect(page.getByText("A descrição contém «papelaria exemplo»")).toBeVisible()
   })
+})
+
+// In this file so that it runs after the test above, which counts the Rules.
+test("the Owner filters the Rules, and the Categories a Rule can give", async ({ page }) => {
+  await page.goto("/settings/rules")
+  await addRule(page, "filtro senhorio", "Housing › Rent")
+  await addRule(page, "filtro mercado", "Food › Groceries")
+  const rules = page.getByRole("list", { name: "Categorisation Rules" })
+  const filter = page.getByRole("searchbox", { name: "Filter Rules" })
+
+  await filter.fill("housing")
+  await expect(rules.getByRole("listitem")).toHaveCount(1)
+  await expect(rules).toContainText("filtro senhorio")
+  // Priority is relative to Rules that may be filtered out.
+  await expect(
+    page.getByRole("button", { name: "Raise the priority of “filtro senhorio”" }),
+  ).toBeDisabled()
+  await filter.fill("MERCADO")
+  await expect(rules).toContainText("filtro mercado")
+  await expect(rules.getByRole("listitem")).toHaveCount(1)
+  await filter.fill("zzz")
+  await expect(page.getByText("No Rule matches.")).toBeVisible()
+
+  await page.getByRole("button", { name: "Add Rule" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add a Rule" })
+  await dialog.getByRole("button", { name: /^Category / }).click()
+  const filterCategories = dialog.getByRole("searchbox", { name: "Filter Categories" })
+  await expect(filterCategories).toBeFocused()
+  await filterCategories.fill("rent")
+  await expect(dialog.getByRole("button", { name: "Food › Groceries" })).toHaveCount(0)
+  // Enter picks the first match and doesn't save the Rule.
+  await filterCategories.press("Enter")
+  await expect(
+    dialog.getByRole("button", { name: "Category Housing › Rent", exact: true }),
+  ).toBeVisible()
+  await expect(filterCategories).toBeHidden()
+  await expect(dialog.getByText("Enter the text to look for")).toBeHidden()
 })
