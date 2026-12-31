@@ -5,6 +5,8 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
 import { categoryPath } from "@/ui/category-names.ts"
+import { ReapplyDialog } from "./reapply-dialog.tsx"
+import type { ReapplyCounts } from "./reapply-dialog.tsx"
 import { RuleDialog } from "./rule-dialog.tsx"
 import type { RuleFormDetails, RuleOutcome } from "./rule-dialog.tsx"
 
@@ -16,6 +18,8 @@ export function RulesPage({
   onEdit,
   onMove,
   onDelete,
+  onPreviewReapply,
+  onReapply,
 }: Readonly<{
   rules: readonly CategorisationRule[]
   categories: readonly Category[]
@@ -23,6 +27,8 @@ export function RulesPage({
   onEdit: (rule: CategorisationRule, details: RuleFormDetails) => Promise<RuleOutcome>
   onMove: (rule: CategorisationRule, direction: "up" | "down") => Promise<unknown>
   onDelete: (rule: CategorisationRule) => Promise<unknown>
+  onPreviewReapply: () => Promise<ReapplyCounts>
+  onReapply: () => Promise<ReapplyCounts>
 }>) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<CategorisationRule>()
@@ -56,15 +62,18 @@ export function RulesPage({
       <h1 className="mt-3 text-title">{m.rules_title()}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{m.rules_body()}</p>
 
-      <Button
-        className="mt-6 h-12 rounded-2xl px-5"
-        onClick={() => {
-          openDialog(undefined)
-        }}
-      >
-        <Plus aria-hidden />
-        {m.rules_add()}
-      </Button>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button
+          className="h-12 rounded-2xl px-5"
+          onClick={() => {
+            openDialog(undefined)
+          }}
+        >
+          <Plus aria-hidden />
+          {m.rules_add()}
+        </Button>
+        <ReapplyDialog onPreview={onPreviewReapply} onApply={onReapply} />
+      </div>
 
       <output className="block">
         {gone && (
