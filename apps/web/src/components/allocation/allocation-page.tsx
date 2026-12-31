@@ -13,7 +13,15 @@ export function AllocationPage({ state }: Readonly<{ state: AllocationState }>) 
       <h1 className="text-title">{m.allocation_title()}</h1>
       <div className="mt-8 space-y-4">
         {state.status === "ready" ? (
-          <AllocationSteps allocation={state.allocation} />
+          <>
+            <Link
+              to="/settings/rule-set"
+              className="block text-sm text-muted-foreground underline underline-offset-4"
+            >
+              {m.allocation_advised_under({ version: state.ruleSetVersion })}
+            </Link>
+            <AllocationSteps allocation={state.allocation} />
+          </>
         ) : (
           <CompactEmpty
             icon={<PieChart className="size-5" aria-hidden />}

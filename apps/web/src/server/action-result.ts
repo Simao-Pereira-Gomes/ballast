@@ -9,9 +9,11 @@ import {
   InvalidHolding,
   InvalidImport,
   InvalidRule,
+  InvalidRuleSet,
   InvalidTransaction,
   MatchNotFound,
   RuleNotFound,
+  StaleRuleSet,
   TransactionNotFound,
   TransferNotAllowed,
   TransferNotFound,
@@ -26,6 +28,7 @@ type Fixable =
   | InvalidRule
   | InvalidCategory
   | InvalidFinancialProfile
+  | InvalidRuleSet
 
 const isFixable = (error: unknown): error is Fixable =>
   error instanceof InvalidAccount ||
@@ -34,7 +37,8 @@ const isFixable = (error: unknown): error is Fixable =>
   error instanceof InvalidImport ||
   error instanceof InvalidRule ||
   error instanceof InvalidCategory ||
-  error instanceof InvalidFinancialProfile
+  error instanceof InvalidFinancialProfile ||
+  error instanceof InvalidRuleSet
 
 /** What an action acted on and that may since have gone, e.g. deleted in another tab. */
 type Gone =
@@ -47,6 +51,7 @@ type Gone =
   | CategoryUnavailable
   | EssentialUnavailable
   | RuleNotFound
+  | StaleRuleSet
 
 const isGone = (error: unknown): error is Gone =>
   error instanceof TransactionNotFound ||
@@ -57,7 +62,8 @@ const isGone = (error: unknown): error is Gone =>
   error instanceof TransferNotAllowed ||
   error instanceof CategoryUnavailable ||
   error instanceof EssentialUnavailable ||
-  error instanceof RuleNotFound
+  error instanceof RuleNotFound ||
+  error instanceof StaleRuleSet
 
 type ProblemsOf<E> = E extends Fixable ? E["problems"][number] : never
 

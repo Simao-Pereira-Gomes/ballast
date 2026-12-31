@@ -18,6 +18,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts.$accountId'
 import { Route as AllocationProfileRouteImport } from './routes/allocation_.profile'
 import { Route as SettingsCategoriesRouteImport } from './routes/settings_.categories'
+import { Route as SettingsRuleSetRouteImport } from './routes/settings_.rule-set'
 import { Route as SettingsRulesRouteImport } from './routes/settings_.rules'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const SettingsCategoriesRoute = SettingsCategoriesRouteImport.update({
   path: '/settings/categories',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRuleSetRoute = SettingsRuleSetRouteImport.update({
+  id: '/settings_/rule-set',
+  path: '/settings/rule-set',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRulesRoute = SettingsRulesRouteImport.update({
   id: '/settings_/rules',
   path: '/settings/rules',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/allocation/profile': typeof AllocationProfileRoute
   '/settings/categories': typeof SettingsCategoriesRoute
+  '/settings/rule-set': typeof SettingsRuleSetRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesByTo {
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/allocation/profile': typeof AllocationProfileRoute
   '/settings/categories': typeof SettingsCategoriesRoute
+  '/settings/rule-set': typeof SettingsRuleSetRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesById {
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/allocation_/profile': typeof AllocationProfileRoute
   '/settings_/categories': typeof SettingsCategoriesRoute
+  '/settings_/rule-set': typeof SettingsRuleSetRoute
   '/settings_/rules': typeof SettingsRulesRoute
 }
 export interface FileRouteTypes {
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/accounts/$accountId'
     | '/allocation/profile'
     | '/settings/categories'
+    | '/settings/rule-set'
     | '/settings/rules'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/accounts/$accountId'
     | '/allocation/profile'
     | '/settings/categories'
+    | '/settings/rule-set'
     | '/settings/rules'
   id:
     | '__root__'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/accounts/$accountId'
     | '/allocation_/profile'
     | '/settings_/categories'
+    | '/settings_/rule-set'
     | '/settings_/rules'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   AccountsAccountIdRoute: typeof AccountsAccountIdRoute
   AllocationProfileRoute: typeof AllocationProfileRoute
   SettingsCategoriesRoute: typeof SettingsCategoriesRoute
+  SettingsRuleSetRoute: typeof SettingsRuleSetRoute
   SettingsRulesRoute: typeof SettingsRulesRoute
 }
 
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsCategoriesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/rule-set': {
+      id: '/settings_/rule-set'
+      path: '/settings/rule-set'
+      fullPath: '/settings/rule-set'
+      preLoaderRoute: typeof SettingsRuleSetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/rules': {
       id: '/settings_/rules'
       path: '/settings/rules'
@@ -245,6 +265,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountsAccountIdRoute: AccountsAccountIdRoute,
   AllocationProfileRoute: AllocationProfileRoute,
   SettingsCategoriesRoute: SettingsCategoriesRoute,
+  SettingsRuleSetRoute: SettingsRuleSetRoute,
   SettingsRulesRoute: SettingsRulesRoute,
 }
 export const routeTree = rootRouteImport

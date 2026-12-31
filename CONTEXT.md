@@ -122,7 +122,7 @@ _Avoid_: Merge, reconcile, duplicate
 _pt-PT_: **Correspondência** · _Evitar_: Duplicado
 
 **Rule Set**:
-A named, versioned collection of parameters encoding mainstream financial guidance (e.g. how many months of Essential Expenses to hold in reserve). Each Owner is advised under exactly one Rule Set; the default reflects Portuguese/EU guidance.
+A versioned collection of parameters encoding mainstream financial guidance (e.g. how many months of Essential Expenses to hold in reserve). Each Owner is advised under exactly one Rule Set; the default reflects Portuguese/EU guidance.
 _Avoid_: Policy, strategy, market rules, config
 _pt-PT_: **Conjunto de regras** · _Evitar_: Política, Estratégia
 

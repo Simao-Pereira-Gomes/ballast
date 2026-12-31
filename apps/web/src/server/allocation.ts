@@ -20,7 +20,12 @@ import { listTransfers } from "./transfers.ts"
 export type AllocationState =
   | { readonly status: "no_profile" }
   | { readonly status: "no_estimate" }
-  | { readonly status: "ready"; readonly allocation: AllocationStatus }
+  | {
+      readonly status: "ready"
+      readonly allocation: AllocationStatus
+      /** The Rule Set version the advice was worked out under. */
+      readonly ruleSetVersion: number
+    }
 
 /**
  * The Owner's Allocation Status on `date`, worked out afresh each time.
@@ -53,6 +58,7 @@ export const allocationStatusOf = (ownerId: OwnerId, date: Temporal.PlainDate) =
     const ruleSet = yield* currentRuleSet(ownerId)
     return {
       status: "ready",
+      ruleSetVersion: ruleSet.version,
       allocation: allocationStatus({
         ruleSet,
         accounts: active,

@@ -40,6 +40,13 @@ export function SettingsPage({
           {m.rules_title()}
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </Link>
+        <Link
+          to="/settings/rule-set"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-card p-5 font-semibold text-card-foreground shadow-sm outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {m.rule_set_title()}
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
       </div>
     </main>
   )

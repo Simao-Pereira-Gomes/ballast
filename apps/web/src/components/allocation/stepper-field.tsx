@@ -1,6 +1,7 @@
 import { Minus, Plus } from "lucide-react"
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button.tsx"
+import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 
 const buttonClassName = "size-12 shrink-0 rounded-2xl"
@@ -18,6 +19,9 @@ export function StepperField({
   min,
   max,
   signed = false,
+  problem,
+  value: controlled,
+  onValueChange,
 }: Readonly<{
   name: string
   label: string
@@ -27,12 +31,22 @@ export function StepperField({
   max: number
   /** Whether a positive value shows its "+", as an adjustment does. */
   signed?: boolean
+  /** What is wrong with the value alongside the others, if anything. */
+  problem?: string | undefined
+  /** Given with `onValueChange` when the form holds the value itself. */
+  value?: number
+  onValueChange?: (value: number) => void
 }>) {
   const id = useId()
-  const [value, setValue] = useState(initial)
+  const [own, setOwn] = useState(initial)
+  const value = controlled ?? own
+  const setValue = onValueChange ?? setOwn
 
   return (
-    <fieldset aria-describedby={hint && `${id}-hint`} className="space-y-2">
+    <fieldset
+      aria-describedby={cn(hint && `${id}-hint`, problem && `${id}-problem`) || undefined}
+      className="space-y-2"
+    >
       <legend className="text-sm font-medium">{label}</legend>
       <div className="flex items-center gap-3">
         <Button
@@ -70,6 +84,11 @@ export function StepperField({
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
+        </p>
+      )}
+      {problem && (
+        <p id={`${id}-problem`} className="text-sm text-destructive">
+          {problem}
         </p>
       )}
     </fieldset>
