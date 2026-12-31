@@ -92,3 +92,118 @@ test.describe("in a pt-PT browser", () => {
     await expect(page.getByText("A descrição contém «padaria»")).toBeVisible()
   })
 })
+
+/** Opens an Account with one manual line and leaves the page on it. */
+const openAccountWithLine = async (
+  page: Page,
+  words: {
+    open: RegExp
+    dialog: string
+    name: string
+    role: RegExp
+    submit: string
+    accounts: string
+    add: string
+    description: string
+    amount: string
+    save: string
+  },
+  account: string,
+  description: string,
+) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: words.open }).first().click()
+  const open = page.getByRole("dialog", { name: words.dialog })
+  await open.getByLabel(words.name).fill(account)
+  await open.getByRole("radio", { name: words.role }).check()
+  await open.getByRole("button", { name: words.submit }).click()
+  await page
+    .getByRole("region", { name: words.accounts })
+    .getByRole("link", { name: new RegExp(account) })
+    .click()
+  await page.getByRole("button", { name: words.add }).first().click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel(words.description).fill(description)
+  await dialog.getByLabel(words.amount).fill("4.20")
+  await dialog.getByRole("button", { name: words.save }).click()
+  await expect(dialog).toBeHidden()
+}
+
+test("categorising by hand offers a Rule, which the Owner tweaks and creates", async ({ page }) => {
+  await openAccountWithLine(
+    page,
+    {
+      open: /Open (your first )?Account/,
+      dialog: "Open an Account",
+      name: "Name",
+      role: /Operating Cash/,
+      submit: "Open Account",
+      accounts: "Your Accounts",
+      add: "Add Transaction",
+      description: "Description",
+      amount: "Amount",
+      save: "Save",
+    },
+    "Offer Account",
+    "Trf. MB WAY para Livraria Exemplo 0042",
+  )
+  const row = page.getByRole("listitem").filter({ hasText: "Livraria Exemplo" })
+  const offer = page.getByRole("form", { name: "Make a Rule?" })
+  const categorise = async (current: string, category: string) => {
+    await row.getByRole("button", { name: current }).click()
+    const picker = page.getByRole("dialog", { name: "Choose a Category" })
+    await picker.getByRole("button", { name: category, exact: true }).click()
+    await expect(picker).toBeHidden()
+  }
+
+  await categorise("Add Category", "Shopping")
+  await expect(offer.getByLabel("Description contains")).toHaveValue("livraria exemplo")
+  await offer.getByRole("button", { name: "Not now" }).click()
+  await expect(offer).toBeHidden()
+
+  await categorise("Shopping", "Education")
+  await offer.getByLabel("Description contains").fill("livraria")
+  await offer.getByRole("button", { name: "Create Rule" }).click()
+  await expect(offer).toBeHidden()
+
+  await page.goto("/settings/rules")
+  const rules = page.getByRole("list", { name: "Categorisation Rules" })
+  await expect(rules.getByRole("listitem").first()).toContainText("livraria")
+  await expect(rules.getByRole("listitem").filter({ hasText: "livraria exemplo" })).toHaveCount(0)
+})
+
+test.describe("a Rule offer in a pt-PT browser", () => {
+  test.use({ locale: "pt-PT" })
+
+  test("the Owner is offered a Rule in Portuguese", async ({ page }) => {
+    await openAccountWithLine(
+      page,
+      {
+        open: /Abrir (a primeira )?conta/i,
+        dialog: "Abrir uma conta",
+        name: "Nome",
+        role: /Dinheiro corrente/,
+        submit: "Abrir conta",
+        accounts: "As suas contas",
+        add: "Adicionar movimento",
+        description: "Descrição",
+        amount: "Montante",
+        save: "Guardar",
+      },
+      "Conta da proposta",
+      "Débito Direto Papelaria Exemplo",
+    )
+    const row = page.getByRole("listitem").filter({ hasText: "Papelaria Exemplo" })
+    await row.getByRole("button", { name: "Escolher Categoria" }).click()
+    const picker = page.getByRole("dialog", { name: "Escolher uma Categoria" })
+    await picker.getByRole("button", { name: "Compras", exact: true }).click()
+
+    const offer = page.getByRole("form", { name: "Criar uma Regra?" })
+    await expect(offer.getByLabel("A descrição contém")).toHaveValue("papelaria exemplo")
+    await offer.getByRole("button", { name: "Criar Regra" }).click()
+    await expect(offer).toBeHidden()
+
+    await page.goto("/settings/rules")
+    await expect(page.getByText("A descrição contém «papelaria exemplo»")).toBeVisible()
+  })
+})

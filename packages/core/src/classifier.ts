@@ -1,7 +1,7 @@
 import { Data, Result, Schema } from "effect"
 import { CategoryId, fitsDirection } from "./category.ts"
 import type { Category } from "./category.ts"
-import { normaliseDescription } from "./description.ts"
+import { descriptionPattern, normaliseDescription } from "./description.ts"
 import type * as Money from "./money.ts"
 import type { OwnerId } from "./owner.ts"
 
@@ -60,6 +60,28 @@ export const classify = (
 export interface RuleDetails {
   readonly pattern: string
   readonly categoryId: CategoryId
+}
+
+/**
+ * The Rule to offer after the Owner gives these lines a Category by hand, or
+ * `null` for none: when the Category was removed, when their Rules already
+ * give it to every line, or when the other lines don't share one
+ * `descriptionPattern`.
+ */
+export const proposeRule = (
+  lines: readonly { readonly description: string; readonly amount: Money.Money }[],
+  categoryId: CategoryId | null,
+  rules: readonly CategorisationRule[],
+  categories: readonly Category[],
+): RuleDetails | null => {
+  if (categoryId === null || !categories.some((category) => category.id === categoryId)) return null
+  const patterns = new Set(
+    lines
+      .filter((line) => classify(line, rules, categories).categoryId !== categoryId)
+      .map((line) => descriptionPattern(line.description)),
+  )
+  const [pattern] = patterns
+  return pattern === undefined || patterns.size > 1 ? null : { pattern, categoryId }
 }
 
 export type RuleProblem =

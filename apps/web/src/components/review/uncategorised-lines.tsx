@@ -20,6 +20,7 @@ export function UncategorisedLines({
   accounts,
   categories,
   onCategorise,
+  onSelect,
   focusAfter,
 }: Readonly<{
   lines: readonly Transaction[]
@@ -29,6 +30,8 @@ export function UncategorisedLines({
     transactionIds: readonly string[],
     categoryId: CategoryId | null,
   ) => Promise<{ readonly ok: boolean }>
+  /** Called when the Owner picks or unpicks lines. */
+  onSelect: () => void
   /** Takes focus after the picker closes, as the button that opened it may be gone. */
   focusAfter: RefObject<HTMLElement | null>
 }>) {
@@ -51,6 +54,7 @@ export function UncategorisedLines({
       else next.delete(line.id)
     }
     setPicked(next)
+    onSelect()
   }
 
   const categorise = () => {

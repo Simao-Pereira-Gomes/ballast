@@ -54,15 +54,18 @@ const checkedDetails = (ownerId: OwnerId, input: unknown) =>
     return details
   })
 
-/** Adds a Rule below the Owner's others, so it has the lowest priority. */
-export const createRule = (ownerId: OwnerId, input: unknown) =>
+const insertRule = (ownerId: OwnerId, input: unknown, priority: "first" | "last") =>
   Effect.gen(function* () {
     const { pattern, categoryId } = yield* checkedDetails(ownerId, input)
     const sql = yield* SqlClient
+    const position =
+      priority === "first"
+        ? sql`coalesce(min(position), 1) - 1`
+        : sql`coalesce(max(position), 0) + 1`
     const [rule] = yield* decodeRules(
       yield* sql`
         INSERT INTO categorisation_rule (owner_id, pattern, category_id, position)
-        SELECT ${ownerId}, ${pattern}, ${categoryId}, coalesce(max(position), 0) + 1
+        SELECT ${ownerId}, ${pattern}, ${categoryId}, ${position}
         FROM categorisation_rule WHERE owner_id = ${ownerId}
         RETURNING ${sql.literal(ruleColumns)}
       `,
@@ -70,6 +73,15 @@ export const createRule = (ownerId: OwnerId, input: unknown) =>
     if (rule === undefined) return yield* Effect.die("INSERT … RETURNING gave no row")
     return rule
   })
+
+/** Adds a Rule below the Owner's others, so it has the lowest priority. */
+export const createRule = (ownerId: OwnerId, input: unknown) => insertRule(ownerId, input, "last")
+
+/**
+ * Creates the Rule the Owner accepted after a categorisation by hand, above
+ * their others. It doesn't change past lines.
+ */
+export const acceptRule = (ownerId: OwnerId, input: unknown) => insertRule(ownerId, input, "first")
 
 /**
  * Changes what a Rule looks for or the Category it gives. Transactions it has
@@ -140,6 +152,12 @@ export const createRuleForCurrentOwner = (input: unknown) =>
   Effect.gen(function* () {
     const owner = yield* CurrentOwner
     yield* createRule(owner.id, input)
+  })
+
+export const acceptRuleForCurrentOwner = (input: unknown) =>
+  Effect.gen(function* () {
+    const owner = yield* CurrentOwner
+    yield* acceptRule(owner.id, input)
   })
 
 export const editRuleForCurrentOwner = (ruleId: string, input: unknown) =>

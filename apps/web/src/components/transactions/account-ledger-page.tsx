@@ -8,6 +8,7 @@ import type {
   CategoryReason,
   Holding,
   Import,
+  RuleDetails,
   Transaction,
 } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
@@ -44,6 +45,9 @@ import type { LineTransfer } from "@/server/functions/transfers.ts"
 import { categoryPath } from "@/ui/category-names.ts"
 import { transactionTerms } from "@/ui/transaction-terms.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
+import { RuleOffer } from "@/components/rules/rule-offer.tsx"
+import type { CategoriseOutcome } from "@/components/rules/rule-offer.tsx"
+import type { RuleFormDetails, RuleOutcome } from "@/components/rules/rule-dialog.tsx"
 import { CategoryPicker } from "./category-picker.tsx"
 import { TransactionDialog } from "./transaction-dialog.tsx"
 import { TransferLinkDialog } from "./transfer-link-dialog.tsx"
@@ -78,6 +82,7 @@ export function AccountLedgerPage({
   onEdit,
   onDelete,
   onCategorise,
+  onAcceptRule,
   onSetEssential,
   onImport,
   onUndoImport,
@@ -107,7 +112,8 @@ export function AccountLedgerPage({
   onCategorise: (
     transaction: Transaction,
     categoryId: CategoryId | null,
-  ) => Promise<{ readonly ok: boolean }>
+  ) => Promise<CategoriseOutcome>
+  onAcceptRule: (details: RuleFormDetails) => Promise<RuleOutcome>
   onSetEssential: (
     transaction: Transaction,
     essential: boolean | null,
@@ -129,6 +135,7 @@ export function AccountLedgerPage({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [categorising, setCategorising] = useState<Transaction>()
   const [notSaved, setNotSaved] = useState<"category" | "essential">()
+  const [ruleOffer, setRuleOffer] = useState<RuleDetails | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linking, setLinking] = useState<Transaction>()
   const [transferGone, setTransferGone] = useState(false)
@@ -398,6 +405,7 @@ export function AccountLedgerPage({
         onChoose={async (transaction, categoryId) => {
           const outcome = await onCategorise(transaction, categoryId)
           setNotSaved(outcome.ok ? undefined : "category")
+          setRuleOffer(outcome.ok ? outcome.value : null)
         }}
         onSetEssential={async (transaction, essential) => {
           const outcome = await onSetEssential(transaction, essential)
@@ -405,6 +413,16 @@ export function AccountLedgerPage({
           return outcome
         }}
         onCloseAutoFocus={onCloseAutoFocus}
+      />
+
+      <RuleOffer
+        proposal={ruleOffer}
+        categories={categories}
+        onAccept={onAcceptRule}
+        onDismiss={() => {
+          setRuleOffer(null)
+          heading.current?.focus()
+        }}
       />
 
       <TransferLinkDialog

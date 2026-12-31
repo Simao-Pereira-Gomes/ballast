@@ -8,12 +8,14 @@ import {
   StarterCategoryKey,
   TransactionNotFound,
   fitsDirection,
+  proposeRule,
   takesEssentialOverride,
 } from "@ballast/core"
 import type { Category } from "@ballast/core"
 import { Effect, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentOwner } from "./owners.ts"
+import { listRules } from "./rules.ts"
 import { asTransactionId } from "./transactions.ts"
 
 const CategoryRow = Schema.Struct({
@@ -45,7 +47,7 @@ export const listCategories = (ownerId: OwnerId) =>
 
 /**
  * Gives several Transactions one Category, or clears it with `null`, all or
- * none. Fails with `TransactionNotFound` when one of them isn't the Owner's,
+ * none, and returns the Rule to offer for them, if any. Fails with `TransactionNotFound` when one of them isn't the Owner's,
  * and with `CategoryUnavailable` when the Category isn't theirs or doesn't fit
  * the direction of every one.
  */
@@ -60,13 +62,13 @@ export const categoriseMany = (
     const unavailable = new CategoryUnavailable({ categoryId: categoryId ?? "" })
     const chosen = Schema.decodeUnknownOption(Schema.NullOr(CategoryId))(categoryId)
     if (Option.isNone(chosen)) return yield* unavailable
-    if (ids.length === 0) return yield* Effect.void
+    if (ids.length === 0) return null
 
     return yield* sql
       .withTransaction(
         Effect.gen(function* () {
-          const locked = yield* sql<{ id: string; amountCents: string }>`
-            SELECT id, amount_cents::text AS "amountCents" FROM transaction
+          const locked = yield* sql<{ id: string; amountCents: string; description: string }>`
+            SELECT id, amount_cents::text AS "amountCents", description FROM transaction
             WHERE owner_id = ${ownerId} AND id IN ${sql.in(ids)}
             ORDER BY id
             FOR UPDATE
@@ -85,15 +87,24 @@ export const categoriseMany = (
               )
             if (!fitsAll) return yield* unavailable
           }
-          return yield* sql`
+          yield* sql`
             UPDATE transaction
             SET category_id = ${chosen.value}, category_source = 'manual',
                 category_rule_id = NULL, updated_at = now()
             WHERE owner_id = ${ownerId} AND id IN ${sql.in(ids)}
           `
+          return proposeRule(
+            locked.map((row) => ({
+              description: row.description,
+              amount: Money.eur(BigInt(row.amountCents)),
+            })),
+            chosen.value,
+            yield* listRules(ownerId),
+            yield* listCategories(ownerId),
+          )
         }),
       )
-      .pipe(Effect.catchTag("SqlError", Effect.die), Effect.asVoid)
+      .pipe(Effect.catchTag("SqlError", Effect.die))
   })
 
 /** Sets one Transaction's Category, or clears it: `categoriseMany` for a single line. */
@@ -157,7 +168,7 @@ export const setEssentialOverrideForCurrentOwner = (
 export const categoriseForCurrentOwner = (transactionId: string, categoryId: string | null) =>
   Effect.gen(function* () {
     const owner = yield* CurrentOwner
-    yield* categorise(owner.id, transactionId, categoryId)
+    return yield* categorise(owner.id, transactionId, categoryId)
   })
 
 export const categoriseManyForCurrentOwner = (
@@ -166,5 +177,5 @@ export const categoriseManyForCurrentOwner = (
 ) =>
   Effect.gen(function* () {
     const owner = yield* CurrentOwner
-    yield* categoriseMany(owner.id, transactionIds, categoryId)
+    return yield* categoriseMany(owner.id, transactionIds, categoryId)
   })

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start"
 import { AccountLedgerPage } from "../components/transactions/account-ledger-page.tsx"
 import { archiveAccount, changeAccount, unarchiveAccount } from "../server/functions/accounts.ts"
 import { setCategory, setEssential } from "../server/functions/categories.ts"
+import { acceptProposedRule } from "../server/functions/rules.ts"
 import { addHolding, changeHolding, removeHolding } from "../server/functions/holdings.ts"
 import { importStatement, undoImport } from "../server/functions/imports.ts"
 import { linkTransfer, unlinkTransfer } from "../server/functions/transfers.ts"
@@ -27,6 +28,7 @@ function AccountLedgerRoute() {
   const remove = useServerFn(deleteTransaction)
   const categoriseFn = useServerFn(setCategory)
   const setEssentialFn = useServerFn(setEssential)
+  const acceptRule = useServerFn(acceptProposedRule)
   const importFile = useServerFn(importStatement)
   const undo = useServerFn(undoImport)
   const change = useServerFn(changeAccount)
@@ -75,6 +77,7 @@ function AccountLedgerRoute() {
           await categoriseFn({ data: { transactionId: transaction.id, categoryId } }),
         )
       }}
+      onAcceptRule={async (details) => refreshAfter(await acceptRule({ data: details }))}
       onSetEssential={async (transaction, essential) =>
         refreshAfter(await setEssentialFn({ data: { transactionId: transaction.id, essential } }))
       }

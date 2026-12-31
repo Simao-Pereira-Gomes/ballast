@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
 import { Schema } from "effect"
 import {
+  acceptRuleForCurrentOwner,
   createRuleForCurrentOwner,
   deleteRuleForCurrentOwner,
   editRuleForCurrentOwner,
@@ -23,6 +24,10 @@ export const getRulesPage = createServerFn({ method: "GET" }).handler(() =>
 export const addRule = createServerFn({ method: "POST" })
   .validator(Schema.toStandardSchemaV1(RuleForm))
   .handler(({ data }) => runAction(createRuleForCurrentOwner(data)))
+
+export const acceptProposedRule = createServerFn({ method: "POST" })
+  .validator(Schema.toStandardSchemaV1(RuleForm))
+  .handler(({ data }) => runAction(acceptRuleForCurrentOwner(data)))
 
 export const changeRule = createServerFn({ method: "POST" })
   .validator(Schema.toStandardSchemaV1(Schema.Struct({ ...RuleRef.fields, ...RuleForm.fields })))

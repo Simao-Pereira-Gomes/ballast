@@ -1,7 +1,15 @@
 import { Schema } from "effect"
 import { Result } from "effect"
 import { describe, expect, it } from "vitest"
-import { CategoryId, Money, OwnerId, RuleId, classify, decodeRuleDetails } from "../src/index.ts"
+import {
+  CategoryId,
+  Money,
+  OwnerId,
+  RuleId,
+  classify,
+  decodeRuleDetails,
+  proposeRule,
+} from "../src/index.ts"
 import type { CategorisationRule, Category, CategoryKind } from "../src/index.ts"
 
 const owner = Schema.decodeSync(OwnerId)("00000000-0000-4000-8000-000000000001")
@@ -105,5 +113,50 @@ describe("decodeRuleDetails", () => {
     const result = decodeRuleDetails(input)
 
     expect(Result.isFailure(result) && result.failure.problems).toEqual(problems)
+  })
+})
+
+describe("proposeRule", () => {
+  const bought = spent("COMPRA 1234 CONTINENTE MAIA")
+
+  it("proposes a Rule for the Category the Owner gave, built from the description", () => {
+    expect(proposeRule([bought], groceries.id, [], categories)).toEqual({
+      pattern: "continente maia",
+      categoryId: groceries.id,
+    })
+  })
+
+  it("proposes nothing when a Rule already gives the line that Category", () => {
+    const rules = [rule(1, "continente", groceries)]
+
+    expect(proposeRule([bought], groceries.id, rules, categories)).toBeNull()
+  })
+
+  it("proposes a Rule when the winning Rule gives another Category", () => {
+    const rules = [rule(1, "continente", restaurants), rule(2, "maia", groceries)]
+
+    expect(proposeRule([bought], groceries.id, rules, categories)).toEqual({
+      pattern: "continente maia",
+      categoryId: groceries.id,
+    })
+  })
+
+  it("proposes nothing when the Category is removed or isn't one of the Owner's", () => {
+    expect(proposeRule([bought], null, [], categories)).toBeNull()
+    expect(proposeRule([bought], categoryId(9), [], categories)).toBeNull()
+  })
+
+  it("proposes one Rule for several lines from the same place", () => {
+    const again = spent("Compra Continente Maia 12/09")
+
+    expect(proposeRule([bought, again], groceries.id, [], categories)?.pattern).toBe(
+      "continente maia",
+    )
+  })
+
+  it("proposes nothing when the lines are from different places", () => {
+    expect(
+      proposeRule([bought, spent("Compra Pingo Doce")], groceries.id, [], categories),
+    ).toBeNull()
   })
 })
