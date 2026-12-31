@@ -74,6 +74,7 @@
   "confirm_delete_transaction": "Delete for good",
   "deleting_transaction": "Deleting…",
   "source_manual": "Manual",
+  "transaction_refund": "Refund",
   "no_transactions_title": "No Transactions yet",
   "no_transactions_body": "Import an export from your bank, or add money in or out by hand.",
   "problem_date_required": "Enter a date",
