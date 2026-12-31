@@ -1,0 +1,140 @@
+import type { CategorisationRule, Category } from "@ballast/core"
+import { Link } from "@tanstack/react-router"
+import { ArrowDown, ArrowUp, ChevronLeft, Pencil, Plus } from "lucide-react"
+import { useState } from "react"
+import { Button } from "@/components/ui/button.tsx"
+import { m } from "@/paraglide/messages.js"
+import { categoryPath } from "@/ui/category-names.ts"
+import { RuleDialog } from "./rule-dialog.tsx"
+import type { RuleFormDetails, RuleOutcome } from "./rule-dialog.tsx"
+
+/** The Owner's Categorisation Rules in priority order, to add, edit, reorder and delete. */
+export function RulesPage({
+  rules,
+  categories,
+  onAdd,
+  onEdit,
+  onMove,
+  onDelete,
+}: Readonly<{
+  rules: readonly CategorisationRule[]
+  categories: readonly Category[]
+  onAdd: (details: RuleFormDetails) => Promise<RuleOutcome>
+  onEdit: (rule: CategorisationRule, details: RuleFormDetails) => Promise<RuleOutcome>
+  onMove: (rule: CategorisationRule, direction: "up" | "down") => Promise<unknown>
+  onDelete: (rule: CategorisationRule) => Promise<unknown>
+}>) {
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<CategorisationRule>()
+  const [gone, setGone] = useState(false)
+  const [moving, setMoving] = useState(false)
+
+  const openDialog = (rule: CategorisationRule | undefined) => {
+    setEditing(rule)
+    setGone(false)
+    setOpen(true)
+  }
+
+  const move = async (rule: CategorisationRule, direction: "up" | "down") => {
+    setMoving(true)
+    try {
+      await onMove(rule, direction)
+    } finally {
+      setMoving(false)
+    }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-40 md:px-10 md:pt-10 md:pb-12">
+      <Link
+        to="/settings"
+        className="-ml-1 inline-flex items-center gap-1 rounded-lg text-sm font-medium text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <ChevronLeft className="size-4" aria-hidden />
+        {m.settings()}
+      </Link>
+      <h1 className="mt-3 text-title">{m.rules_title()}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{m.rules_body()}</p>
+
+      <Button
+        className="mt-6 h-12 rounded-2xl px-5"
+        onClick={() => {
+          openDialog(undefined)
+        }}
+      >
+        <Plus aria-hidden />
+        {m.rules_add()}
+      </Button>
+
+      <output className="block">
+        {gone && (
+          <p className="mt-4 rounded-2xl bg-secondary px-5 py-3 text-sm text-secondary-foreground">
+            {m.rule_gone()}
+          </p>
+        )}
+      </output>
+
+      {rules.length === 0 ? (
+        <p className="mt-10 text-center text-muted-foreground">{m.rules_empty()}</p>
+      ) : (
+        <ol
+          aria-label={m.rules_title()}
+          className="mt-4 divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-sm"
+        >
+          {rules.map((rule, index) => (
+            <li key={rule.id} className="flex items-center gap-2 px-5 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">
+                  {m.rule_contains({ pattern: rule.pattern })}
+                </p>
+                <p className="truncate text-sm text-muted-foreground">
+                  {categoryPath(categories, rule.categoryId)}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                className="size-10 rounded-xl"
+                aria-label={m.rule_move_up({ pattern: rule.pattern })}
+                disabled={moving || index === 0}
+                onClick={() => void move(rule, "up")}
+              >
+                <ArrowUp aria-hidden />
+              </Button>
+              <Button
+                variant="ghost"
+                className="size-10 rounded-xl"
+                aria-label={m.rule_move_down({ pattern: rule.pattern })}
+                disabled={moving || index === rules.length - 1}
+                onClick={() => void move(rule, "down")}
+              >
+                <ArrowDown aria-hidden />
+              </Button>
+              <Button
+                variant="ghost"
+                className="size-10 rounded-xl"
+                aria-label={m.rule_edit({ pattern: rule.pattern })}
+                onClick={() => {
+                  openDialog(rule)
+                }}
+              >
+                <Pencil aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <RuleDialog
+        open={open}
+        rule={editing}
+        categories={categories}
+        onOpenChange={setOpen}
+        onSubmit={(details) => (editing ? onEdit(editing, details) : onAdd(details))}
+        onDelete={onDelete}
+        onGone={() => {
+          setGone(true)
+        }}
+      />
+    </main>
+  )
+}

@@ -19,7 +19,7 @@ export const Route = createFileRoute("/accounts/$accountId")({
 })
 
 function AccountLedgerRoute() {
-  const { account, transactions, categories, holdings, imports, discrepancies, transfers } =
+  const { account, transactions, categories, rules, holdings, imports, discrepancies, transfers } =
     Route.useLoaderData()
   const router = useRouter()
   const add = useServerFn(addTransaction)
@@ -50,6 +50,7 @@ function AccountLedgerRoute() {
       account={account}
       transactions={transactions}
       categories={categories}
+      rules={rules}
       holdings={holdings}
       imports={imports}
       discrepancies={discrepancies}

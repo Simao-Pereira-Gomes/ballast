@@ -41,6 +41,7 @@ const line = (
   notes: null,
   categoryId: null,
   essentialOverride: null,
+  categoryReason: { source: "none" },
 })
 
 const pair = (outflow: number, inflow: number, daysApart: number) => ({

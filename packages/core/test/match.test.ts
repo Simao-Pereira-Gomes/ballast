@@ -32,6 +32,7 @@ const manual = (n: number, date: string, cents: bigint, accountId = checking): T
   notes: null,
   categoryId: null,
   essentialOverride: null,
+  categoryReason: { source: "none" },
 })
 
 const imported = (n: number, date: string, cents: bigint, accountId = checking): Transaction => ({
@@ -124,6 +125,7 @@ describe("mergeMatch", () => {
       notes: null,
       categoryId: null,
       essentialOverride: null,
+      categoryReason: { source: "none" },
     })
   })
 
@@ -143,6 +145,21 @@ describe("mergeMatch", () => {
 
     expect(mergeMatch({ ...m, essentialOverride: false }, i).merged.essentialOverride).toBe(false)
     expect(mergeMatch(m, i).merged.essentialOverride).toBe(true)
+  })
+
+  it("keeps the reason along with whichever Category survives", () => {
+    const groceries = Schema.decodeSync(CategoryId)("00000000-0000-4000-8000-0000000000c1")
+    const byRule = { source: "rule", ruleId: null } as const
+    const m = manual(1, "2026-09-10", -1250n)
+    const i = {
+      ...imported(2, "2026-09-10", -1250n),
+      categoryId: groceries,
+      categoryReason: byRule,
+    }
+    const byHand = { ...m, categoryId: groceries, categoryReason: { source: "manual" } as const }
+
+    expect(mergeMatch(byHand, i).merged.categoryReason).toEqual({ source: "manual" })
+    expect(mergeMatch(m, i).merged.categoryReason).toEqual(byRule)
   })
 
   it("appends the manual description after notes the Owner already wrote", () => {

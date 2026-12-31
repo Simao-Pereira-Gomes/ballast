@@ -22,13 +22,15 @@ export const restoreMergedManualEntries = (ownerId: OwnerId, importId: ImportId)
       notes: string | null
       categoryId: string | null
       essentialOverride: boolean | null
+      categorySource: string | null
     }>`
       SELECT c.imported_id AS "importedId",
              c.manual_transfer_counterpart_id AS "counterpartId", t.account_id AS "accountId", c.manual_date::text AS date,
              c.manual_amount_cents::text AS "amountCents",
              c.manual_description AS description, c.manual_notes AS notes,
              c.manual_category_id AS "categoryId",
-             c.manual_essential_override AS "essentialOverride"
+             c.manual_essential_override AS "essentialOverride",
+             c.manual_category_source AS "categorySource"
       FROM confirmed_match c
       JOIN transaction t ON t.owner_id = c.owner_id AND t.id = c.imported_id
       WHERE c.owner_id = ${ownerId} AND t.import_id = ${importId}
@@ -37,10 +39,11 @@ export const restoreMergedManualEntries = (ownerId: OwnerId, importId: ImportId)
       const [restored] = yield* sql<{ id: string }>`
         INSERT INTO transaction
           (owner_id, account_id, date, amount_cents, description, description_key, source, notes,
-           category_id, essential_override)
+           category_id, essential_override, category_source)
         VALUES (${ownerId}, ${entry.accountId}, ${entry.date}, ${entry.amountCents},
                 ${entry.description}, ${normaliseDescription(entry.description)}, 'manual',
-              ${entry.notes}, ${entry.categoryId}, ${entry.essentialOverride})
+                ${entry.notes}, ${entry.categoryId}, ${entry.essentialOverride},
+                ${entry.categorySource})
       RETURNING id
       `
       if (restored === undefined) return yield* Effect.die("INSERT … RETURNING gave no row")

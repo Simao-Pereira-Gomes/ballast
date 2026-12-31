@@ -6,21 +6,24 @@ import {
   InvalidAccount,
   InvalidHolding,
   InvalidImport,
+  InvalidRule,
   InvalidTransaction,
   MatchNotFound,
+  RuleNotFound,
   TransactionNotFound,
   TransferNotAllowed,
   TransferNotFound,
 } from "@ballast/core"
 import { Effect } from "effect"
 
-type Fixable = InvalidAccount | InvalidTransaction | InvalidHolding | InvalidImport
+type Fixable = InvalidAccount | InvalidTransaction | InvalidHolding | InvalidImport | InvalidRule
 
 const isFixable = (error: unknown): error is Fixable =>
   error instanceof InvalidAccount ||
   error instanceof InvalidTransaction ||
   error instanceof InvalidHolding ||
-  error instanceof InvalidImport
+  error instanceof InvalidImport ||
+  error instanceof InvalidRule
 
 /** What an action acted on and that may since have gone, e.g. deleted in another tab. */
 type Gone =
@@ -32,6 +35,7 @@ type Gone =
   | TransferNotAllowed
   | CategoryUnavailable
   | EssentialUnavailable
+  | RuleNotFound
 
 const isGone = (error: unknown): error is Gone =>
   error instanceof TransactionNotFound ||
@@ -41,7 +45,8 @@ const isGone = (error: unknown): error is Gone =>
   error instanceof TransferNotFound ||
   error instanceof TransferNotAllowed ||
   error instanceof CategoryUnavailable ||
-  error instanceof EssentialUnavailable
+  error instanceof EssentialUnavailable ||
+  error instanceof RuleNotFound
 
 type ProblemsOf<E> = E extends Fixable ? E["problems"][number] : never
 
