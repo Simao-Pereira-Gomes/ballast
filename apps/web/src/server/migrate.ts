@@ -8,6 +8,7 @@ import balanceCheckpoints from "./migrations/0006_balance_checkpoints.ts"
 import importSkippedCount from "./migrations/0007_import_skipped_count.ts"
 import matches from "./migrations/0008_matches.ts"
 import categories from "./migrations/0009_categories.ts"
+import transfers from "./migrations/0012_transfers.ts"
 
 const applyMigrations = Migrator.make({})
 
@@ -23,6 +24,7 @@ export const migrate = applyMigrations({
     "0007_import_skipped_count": importSkippedCount,
     "0008_matches": matches,
     "0009_categories": categories,
+    "0012_transfers": transfers,
   }),
   table: "schema_migration",
 })

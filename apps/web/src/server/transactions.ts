@@ -21,6 +21,7 @@ import { listCheckpoints } from "./checkpoints.ts"
 import { listHoldings } from "./holdings.ts"
 import { listImports } from "./imports.ts"
 import { CurrentOwner } from "./owners.ts"
+import { lineTransfersOfCurrentOwner } from "./transfers.ts"
 
 const TransactionRow = Schema.Struct({
   id: TransactionId,
@@ -129,7 +130,16 @@ export const editManualTransaction = (ownerId: OwnerId, transactionId: string, i
               RETURNING ${sql.literal(columns)}
             `,
           )
-          return yield* affected(transactionId, rows)
+          const transaction = yield* affected(transactionId, rows)
+          // A Transfer's two sides must stay equal and opposite.
+          yield* sql`
+            DELETE FROM transfer l
+            USING transaction o, transaction i
+            WHERE l.owner_id = ${ownerId} AND ${id} IN (l.outflow_id, l.inflow_id)
+              AND o.id = l.outflow_id AND i.id = l.inflow_id
+              AND (o.amount_cents >= 0 OR o.amount_cents <> -i.amount_cents)
+          `
+          return transaction
         }),
       )
       .pipe(Effect.catchTag("SqlError", Effect.die))
@@ -170,7 +180,7 @@ export const listTransactions = (ownerId: OwnerId, accountId: AccountId) =>
 
 /**
  * One of the current Owner's Accounts, with its balance, its Transactions,
- * its Import history, any Balance Discrepancies and, for an Investment, its Holdings.
+ * its Import history, any Balance Discrepancies, its Transfers and, for an Investment, its Holdings.
  */
 export const accountLedgerOfCurrentOwner = (accountId: string) =>
   Effect.gen(function* () {
@@ -184,7 +194,8 @@ export const accountLedgerOfCurrentOwner = (accountId: string) =>
       yield* listCheckpoints(owner.id, account.id),
       transactions,
     )
-    return { account, transactions, categories, holdings, imports, discrepancies }
+    const transfers = yield* lineTransfersOfCurrentOwner(transactions)
+    return { account, transactions, categories, holdings, imports, discrepancies, transfers }
   })
 
 export const addManualTransactionForCurrentOwner = (accountId: string, input: unknown) =>

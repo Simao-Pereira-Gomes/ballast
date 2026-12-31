@@ -4,6 +4,12 @@ import { Effect, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentOwner } from "./owners.ts"
 import { columns, decodeRows } from "./transactions.ts"
+import {
+  carryTransferDecisions,
+  listTransfers,
+  moveTransfer,
+  transferCounterpart,
+} from "./transfer-links.ts"
 
 const PairRow = Schema.Struct({ manualId: TransactionId, importedId: TransactionId })
 
@@ -18,7 +24,7 @@ export interface MatchSuggestionView {
  * The Matches suggested to the Owner right now. They are never stored: the
  * Pairing Engine runs over the Transactions on the Owner's active Accounts,
  * leaving out imported Transactions already merged with a manual one and
- * pairs the Owner rejected.
+ * pairs the Owner rejected. Two lines that are each in a Transfer can't merge.
  */
 export const listMatchSuggestions = (ownerId: OwnerId) =>
   Effect.gen(function* () {
@@ -42,7 +48,9 @@ export const listMatchSuggestions = (ownerId: OwnerId) =>
     ).pipe(Effect.orDie)
 
     const byId = new Map(transactions.map((t) => [t.id, t]))
+    const legs = new Set((yield* listTransfers(ownerId)).flatMap((t) => [t.outflowId, t.inflowId]))
     return suggestMatches(transactions, rejected).flatMap((suggestion): MatchSuggestionView[] => {
+      if (legs.has(suggestion.manualId) && legs.has(suggestion.importedId)) return []
       const manual = byId.get(suggestion.manualId)
       const imported = byId.get(suggestion.importedId)
       return manual && imported ? [{ manual, imported, daysApart: suggestion.daysApart }] : []
@@ -107,13 +115,17 @@ export const confirmMatch = (ownerId: OwnerId, manualId: string, importedId: str
         SET notes = ${merged.notes}, category_id = ${merged.categoryId}, updated_at = now()
         WHERE owner_id = ${ownerId} AND id = ${imported.id}
       `
+      // The manual entry's Transfer, and what was decided about it, carry over to the bank's line.
+      const counterpart = yield* transferCounterpart(ownerId, manual.id)
+      yield* moveTransfer(ownerId, manual.id, imported.id)
+      yield* carryTransferDecisions(ownerId, manual.id, imported.id)
       yield* sql`
         INSERT INTO confirmed_match
           (owner_id, imported_id, manual_date, manual_amount_cents, manual_description, manual_notes,
-           manual_category_id)
+           manual_category_id, manual_transfer_counterpart_id)
         VALUES (${ownerId}, ${imported.id}, ${snapshot.date.toString()},
                 ${snapshot.amount.cents.toString()}, ${snapshot.description}, ${snapshot.notes},
-                ${snapshot.categoryId})
+                ${snapshot.categoryId}, ${counterpart})
       `
       yield* sql`DELETE FROM transaction WHERE owner_id = ${ownerId} AND id = ${manual.id}`
     }),
