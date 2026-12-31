@@ -5,6 +5,7 @@ import {
   ImportNotFound,
   InvalidAccount,
   InvalidCategory,
+  InvalidFinancialProfile,
   InvalidHolding,
   InvalidImport,
   InvalidRule,
@@ -24,6 +25,7 @@ type Fixable =
   | InvalidImport
   | InvalidRule
   | InvalidCategory
+  | InvalidFinancialProfile
 
 const isFixable = (error: unknown): error is Fixable =>
   error instanceof InvalidAccount ||
@@ -31,7 +33,8 @@ const isFixable = (error: unknown): error is Fixable =>
   error instanceof InvalidHolding ||
   error instanceof InvalidImport ||
   error instanceof InvalidRule ||
-  error instanceof InvalidCategory
+  error instanceof InvalidCategory ||
+  error instanceof InvalidFinancialProfile
 
 /** What an action acted on and that may since have gone, e.g. deleted in another tab. */
 type Gone =

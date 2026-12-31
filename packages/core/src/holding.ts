@@ -4,6 +4,7 @@ import * as Money from "./money.ts"
 import type { OwnerId } from "./owner.ts"
 import * as Share from "./share.ts"
 import * as Units from "./units.ts"
+import { formText, parseIsoDate } from "./input.ts"
 
 export const HoldingId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("HoldingId"))
 export type HoldingId = typeof HoldingId.Type
@@ -78,24 +79,7 @@ export const maxNameLength = 100
 
 const tickerPattern = /^[A-Z0-9][A-Z0-9.:-]{0,19}$/
 
-const isoDate = /^\d{4}-\d{2}-\d{2}$/
-
-const text = (input: unknown, key: string): string => {
-  if (typeof input !== "object" || input === null || !(key in input)) return ""
-  const value: unknown = Reflect.get(input, key)
-  return typeof value === "string" ? value.trim() : ""
-}
-
 const collapseSpaces = (value: string): string => value.replace(/\s+/g, " ")
-
-const parseDate = (value: string): Temporal.PlainDate | undefined => {
-  if (!isoDate.test(value)) return undefined
-  try {
-    return Temporal.PlainDate.from(value, { overflow: "reject" })
-  } catch {
-    return undefined
-  }
-}
 
 /**
  * Checks what the Owner entered for a Holding: its kind, a name (optional
@@ -108,10 +92,10 @@ export const decodeHoldingDetails = (
 ): Result.Result<HoldingDetails, InvalidHolding> => {
   const problems: HoldingProblem[] = []
 
-  const kind = Schema.decodeUnknownOption(HoldingKind)(text(input, "kind"))
+  const kind = Schema.decodeUnknownOption(HoldingKind)(formText(input, "kind"))
   if (kind._tag === "None") problems.push({ field: "kind", problem: "required" })
 
-  const nameText = collapseSpaces(text(input, "name"))
+  const nameText = collapseSpaces(formText(input, "name"))
   const name = nameText === "" ? null : nameText
   const isIndexFund = kind._tag === "Some" && kind.value === "index_fund"
   if (name === null && !isIndexFund) problems.push({ field: "name", problem: "required" })
@@ -119,7 +103,7 @@ export const decodeHoldingDetails = (
     problems.push({ field: "name", problem: "too_long" })
   }
 
-  const tickerText = text(input, "ticker").toUpperCase()
+  const tickerText = formText(input, "ticker").toUpperCase()
   const ticker = tickerText === "" ? null : tickerText
   if (ticker !== null && !tickerPattern.test(ticker)) {
     problems.push({ field: "ticker", problem: "invalid" })
@@ -127,12 +111,12 @@ export const decodeHoldingDetails = (
 
   let index: string | null = null
   if (isIndexFund) {
-    index = collapseSpaces(text(input, "index"))
+    index = collapseSpaces(formText(input, "index"))
     if (index === "") problems.push({ field: "index", problem: "required" })
     else if (index.length > maxNameLength) problems.push({ field: "index", problem: "too_long" })
   }
 
-  const chosenClass = Schema.decodeUnknownOption(AssetClass)(text(input, "assetClass"))
+  const chosenClass = Schema.decodeUnknownOption(AssetClass)(formText(input, "assetClass"))
   const assetClass: AssetClass | undefined =
     kind._tag === "Some" && kind.value === "stock"
       ? "equity"
@@ -144,19 +128,19 @@ export const decodeHoldingDetails = (
     problems.push({ field: "assetClass", problem: "required" })
   }
 
-  const unitsText = text(input, "units")
+  const unitsText = formText(input, "units")
   const units = unitsText === "" ? null : Units.parse(unitsText)
   if (units === undefined) problems.push({ field: "units", problem: "invalid" })
   else if (units !== null && units.scaled === 0n) problems.push({ field: "units", problem: "zero" })
 
-  const valueText = text(input, "value")
+  const valueText = formText(input, "value")
   const value = Money.parse(valueText, "EUR")
   if (value === undefined) {
     problems.push({ field: "value", problem: valueText === "" ? "required" : "invalid" })
   }
 
-  const dateText = text(input, "valuedOn")
-  const valuedOn = parseDate(dateText)
+  const dateText = formText(input, "valuedOn")
+  const valuedOn = parseIsoDate(dateText)
   if (valuedOn === undefined) {
     problems.push({ field: "valuedOn", problem: dateText === "" ? "required" : "invalid" })
   }

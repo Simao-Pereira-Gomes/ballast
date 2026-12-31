@@ -1,4 +1,5 @@
 import { Data, Result, Schema, SchemaIssue } from "effect"
+import { formText } from "./input.ts"
 import * as InterestRate from "./interest-rate.ts"
 import { Currency, negate, subtract } from "./money.ts"
 import type { Money } from "./money.ts"
@@ -91,15 +92,10 @@ const toProblem = (field: string, code: string): AccountProblem => {
 const field = (input: unknown, key: string): unknown =>
   typeof input === "object" && input !== null ? Reflect.get(input, key) : undefined
 
-const text = (input: unknown, key: string): string => {
-  const value = field(input, key)
-  return typeof value === "string" ? value.trim() : ""
-}
-
 type Checked<A> = Result.Result<A, AccountProblem>
 
 const checkInterestRate = (input: unknown): Checked<InterestRate.InterestRate | null> => {
-  const rateText = text(input, "interestRate")
+  const rateText = formText(input, "interestRate")
   if (rateText === "") return Result.succeed(null)
   const rate = InterestRate.parse(rateText)
   return rate === undefined

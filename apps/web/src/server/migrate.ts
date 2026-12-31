@@ -12,6 +12,7 @@ import essentialOverride from "./migrations/0010_essential_override.ts"
 import categorisationRules from "./migrations/0011_categorisation_rules.ts"
 import transfers from "./migrations/0012_transfers.ts"
 import transferMemory from "./migrations/0013_transfer_memory.ts"
+import financialProfile from "./migrations/0014_financial_profile.ts"
 
 const applyMigrations = Migrator.make({})
 
@@ -31,6 +32,7 @@ export const migrate = applyMigrations({
     "0011_categorisation_rules": categorisationRules,
     "0012_transfers": transfers,
     "0013_transfer_memory": transferMemory,
+    "0014_financial_profile": financialProfile,
   }),
   table: "schema_migration",
 })

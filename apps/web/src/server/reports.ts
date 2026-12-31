@@ -11,6 +11,7 @@ import { SqlClient } from "effect/sql/SqlClient"
 import { listCategories } from "./categories.ts"
 import { CurrentOwner } from "./owners.ts"
 import { listReviewLines } from "./review.ts"
+import { todayInLisbon } from "./time.ts"
 import { columns, decodeRows } from "./transactions.ts"
 import { listTransfers } from "./transfers.ts"
 
@@ -147,16 +148,13 @@ export const trendReport = (ownerId: OwnerId, today: Temporal.PlainDate, period:
     })
   })
 
-/** The zone whose calendar says which month is in progress; the server itself may run in UTC. */
-const timeZone = "Europe/Lisbon"
-
 export const reportsOfCurrentOwner = (period: Period) =>
   Effect.gen(function* () {
     const owner = yield* CurrentOwner
-    const today = Temporal.Now.plainDateISO(timeZone)
+    const date = todayInLisbon()
     return {
-      months: yield* monthlyReport(owner.id, today),
-      expenses: yield* expenseReport(owner.id, today, period),
-      trend: yield* trendReport(owner.id, today, period),
+      months: yield* monthlyReport(owner.id, date),
+      expenses: yield* expenseReport(owner.id, date, period),
+      trend: yield* trendReport(owner.id, date, period),
     }
   })

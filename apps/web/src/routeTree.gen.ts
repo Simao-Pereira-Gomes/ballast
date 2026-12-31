@@ -10,17 +10,24 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AllocationRouteImport } from './routes/allocation'
 import { Route as InvestmentsRouteImport } from './routes/investments'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts.$accountId'
+import { Route as AllocationProfileRouteImport } from './routes/allocation_.profile'
 import { Route as SettingsCategoriesRouteImport } from './routes/settings_.categories'
 import { Route as SettingsRulesRouteImport } from './routes/settings_.rules'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AllocationRoute = AllocationRouteImport.update({
+  id: '/allocation',
+  path: '/allocation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvestmentsRoute = InvestmentsRouteImport.update({
@@ -48,6 +55,11 @@ const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
   path: '/accounts/$accountId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AllocationProfileRoute = AllocationProfileRouteImport.update({
+  id: '/allocation_/profile',
+  path: '/allocation/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsCategoriesRoute = SettingsCategoriesRouteImport.update({
   id: '/settings_/categories',
   path: '/settings/categories',
@@ -61,32 +73,38 @@ const SettingsRulesRoute = SettingsRulesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/allocation': typeof AllocationRoute
   '/investments': typeof InvestmentsRoute
   '/reports': typeof ReportsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/allocation/profile': typeof AllocationProfileRoute
   '/settings/categories': typeof SettingsCategoriesRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/allocation': typeof AllocationRoute
   '/investments': typeof InvestmentsRoute
   '/reports': typeof ReportsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/allocation/profile': typeof AllocationProfileRoute
   '/settings/categories': typeof SettingsCategoriesRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/allocation': typeof AllocationRoute
   '/investments': typeof InvestmentsRoute
   '/reports': typeof ReportsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/allocation_/profile': typeof AllocationProfileRoute
   '/settings_/categories': typeof SettingsCategoriesRoute
   '/settings_/rules': typeof SettingsRulesRoute
 }
@@ -94,42 +112,50 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/allocation'
     | '/investments'
     | '/reports'
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/allocation/profile'
     | '/settings/categories'
     | '/settings/rules'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/allocation'
     | '/investments'
     | '/reports'
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/allocation/profile'
     | '/settings/categories'
     | '/settings/rules'
   id:
     | '__root__'
     | '/'
+    | '/allocation'
     | '/investments'
     | '/reports'
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/allocation_/profile'
     | '/settings_/categories'
     | '/settings_/rules'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AllocationRoute: typeof AllocationRoute
   InvestmentsRoute: typeof InvestmentsRoute
   ReportsRoute: typeof ReportsRoute
   ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   AccountsAccountIdRoute: typeof AccountsAccountIdRoute
+  AllocationProfileRoute: typeof AllocationProfileRoute
   SettingsCategoriesRoute: typeof SettingsCategoriesRoute
   SettingsRulesRoute: typeof SettingsRulesRoute
 }
@@ -141,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/allocation': {
+      id: '/allocation'
+      path: '/allocation'
+      fullPath: '/allocation'
+      preLoaderRoute: typeof AllocationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/investments': {
@@ -178,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsAccountIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/allocation_/profile': {
+      id: '/allocation_/profile'
+      path: '/allocation/profile'
+      fullPath: '/allocation/profile'
+      preLoaderRoute: typeof AllocationProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/categories': {
       id: '/settings_/categories'
       path: '/settings/categories'
@@ -197,11 +237,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AllocationRoute: AllocationRoute,
   InvestmentsRoute: InvestmentsRoute,
   ReportsRoute: ReportsRoute,
   ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   AccountsAccountIdRoute: AccountsAccountIdRoute,
+  AllocationProfileRoute: AllocationProfileRoute,
   SettingsCategoriesRoute: SettingsCategoriesRoute,
   SettingsRulesRoute: SettingsRulesRoute,
 }

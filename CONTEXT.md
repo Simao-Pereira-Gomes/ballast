@@ -222,7 +222,7 @@ _Avoid_: Portfolio mix, asset split
 _pt-PT_: **Alocação-alvo** · _Evitar_: Mix da carteira
 
 **Financial Profile**:
-The Owner's circumstances that affect risk and advice: age, employment type, number of dependents, number of household incomes, and any manual adjustment. Updated when life changes.
+The Owner's circumstances that affect risk and advice: birth date (which gives their age), employment type, number of dependents, number of people in the household with an income (the Owner included), and a manual adjustment in months to the Reserve Target. Updated when life changes.
 _Avoid_: Settings, preferences, risk profile
 _pt-PT_: **Perfil financeiro** · _Evitar_: Definições, Perfil de risco
 
@@ -232,7 +232,7 @@ _Avoid_: Emergency fund goal, safety net, buffer
 _pt-PT_: **Objetivo de reserva** · _Evitar_: Meta do fundo de emergência
 
 **Essential Baseline**:
-The monthly Essential Expense figure the Reserve Target is built on: the higher of the trailing 12-month actual average and the next 12-month Forecast average. Until three months of history exist, it is a manual estimate from the Financial Profile and any advice based on it is provisional.
+The monthly Essential Expense figure the Reserve Target is built on: the higher of the trailing 12-month actual average and the next 12-month Forecast average. Until three complete calendar months of history exist, it is a manual estimate the Owner gives with their Financial Profile, alongside an estimate of all Expenses for the Operating Cash target, and any advice based on it is provisional.
 _Avoid_: Monthly essentials, cost of living, burn rate
 _pt-PT_: **Despesa essencial mensal** · _Evitar_: Custo de vida
 

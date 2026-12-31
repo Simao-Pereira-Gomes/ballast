@@ -62,7 +62,7 @@ test("the rail links only the sections that are built", async ({ page }) => {
   await expect(sections.getByRole("link", { name: "Review Queue" })).toBeVisible()
   await expect(sections.getByRole("link", { name: "Reports" })).toBeVisible()
   await expect(sections.getByText("Forecast")).toBeVisible()
-  await expect(sections.getByRole("link")).toHaveCount(3)
+  await expect(sections.getByRole("link")).toHaveCount(4)
 })
 
 test("the Owner adds, edits and deletes manual Transactions and sees the balance follow", async ({

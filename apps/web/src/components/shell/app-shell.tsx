@@ -169,7 +169,8 @@ function SectionItem({
   return (
     <Link
       to={section.to}
-      activeOptions={{ exact: true }}
+      // Only the home section is exact, so a section stays current on its own sub-pages.
+      activeOptions={{ exact: section.to === "/" }}
       className={cn(className, linkClassName, activeClassName)}
     >
       {children}
