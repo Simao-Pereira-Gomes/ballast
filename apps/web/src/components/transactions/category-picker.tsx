@@ -24,12 +24,16 @@ const kindHeading: Record<CategoryKind, () => string> = {
   revenue: m.category_revenue,
 }
 
+/** What a Category is being chosen for: one Transaction, or several lines at once. */
+type CategorySubject = Pick<Transaction, "amount" | "description" | "categoryId">
+
 /**
  * Chooses or clears one Transaction's Category, offering only the kinds its
  * direction fits: Revenue first for money in, then Expense for a Refund.
  */
-export function CategoryPicker({
+export function CategoryPicker<T extends CategorySubject>({
   transaction,
+  summary,
   categories,
   open,
   onOpenChange,
@@ -37,11 +41,13 @@ export function CategoryPicker({
   onCloseAutoFocus,
 }: Readonly<{
   /** Kept while the dialog closes, so its content doesn't change mid-animation. */
-  transaction: Transaction | undefined
+  transaction: T | undefined
+  /** Says what is being categorised, in place of the one Transaction's description and amount. */
+  summary?: string
   categories: readonly Category[]
   open: boolean
   onOpenChange: (open: boolean) => void
-  onChoose: (transaction: Transaction, categoryId: CategoryId | null) => Promise<unknown>
+  onChoose: (transaction: T, categoryId: CategoryId | null) => Promise<unknown>
   onCloseAutoFocus: (event: Event) => void
 }>) {
   if (transaction === undefined) return null
@@ -66,8 +72,12 @@ export function CategoryPicker({
         <DialogHeader className="text-left">
           <DialogTitle className="text-2xl font-bold">{m.category_picker_title()}</DialogTitle>
           <DialogDescription>
-            {m.category_picker_description({ description: transaction.description })}{" "}
-            <span className="tabular-nums">{formatMoney(transaction.amount)}</span>
+            {summary ?? (
+              <>
+                {m.category_picker_description({ description: transaction.description })}{" "}
+                <span className="tabular-nums">{formatMoney(transaction.amount)}</span>
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while the dialog is open, so each opening starts unfiltered. */}
@@ -89,7 +99,7 @@ function CategoryChoices({
   categories,
   onChoose,
 }: Readonly<{
-  transaction: Transaction
+  transaction: CategorySubject
   categories: readonly Category[]
   onChoose: (categoryId: CategoryId | null) => Promise<void>
 }>) {
