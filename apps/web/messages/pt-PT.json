@@ -3,8 +3,8 @@
   "sections": "Secções",
   "section_accounts": "Contas",
   "section_accounts_short": "Contas",
-  "section_transactions": "Movimentos",
-  "section_transactions_short": "Movimentos",
+  "section_reports": "Relatórios",
+  "section_reports_short": "Relatórios",
   "section_review": "Por rever",
   "section_review_short": "Rever",
   "section_forecast": "Previsão",
@@ -350,5 +350,14 @@
   "transfer_window": "Intervalo para transferências internas",
   "transfer_window_description": "Quantos dias podem separar os dois lados de uma transferência interna sugerida. As já confirmadas não mudam.",
   "transfer_window_one_day": "1 dia",
-  "transfer_window_days": "{days} dias"
+  "transfer_window_days": "{days} dias",
+  "reports_title": "Relatórios",
+  "reports_empty_title": "Ainda não há nada para apresentar",
+  "reports_empty_body": "A Receita, a Despesa e a Poupança líquida de cada mês aparecem aqui quando as suas Contas tiverem movimentos.",
+  "reports_in_progress": "Em curso",
+  "reports_revenue": "Receita",
+  "reports_expenses": "Despesa",
+  "reports_net_savings": "Poupança líquida",
+  "reports_savings_rate": "Taxa de poupança",
+  "reports_unreviewed": "Movimentos por rever: {count}"
 }

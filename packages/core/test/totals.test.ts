@@ -7,6 +7,7 @@ import {
   OwnerId,
   TransactionId,
   monthlyTotals,
+  withoutTransfers,
 } from "../src/index.ts"
 import type { Category, CategoryKind, Transaction } from "../src/index.ts"
 
@@ -89,5 +90,47 @@ describe("uncategorised Transactions in monthly totals", () => {
         transaction(2, "2026-03-03", 700n, null),
       ]),
     ).toEqual([{ month: "2026-03", revenue: 700n, expenses: 1500n, byCategory: [[null, 1500n]] }])
+  })
+})
+
+describe("Net Savings and the savings rate", () => {
+  const savingsOf = (transactions: readonly Transaction[]) =>
+    monthlyTotals(transactions, categories).map((totals) => ({
+      netSavings: totals.netSavings.cents,
+      savingsRate: totals.savingsRate?.basisPoints ?? null,
+    }))
+
+  it("is Revenue minus Expenses, and its share of Revenue", () => {
+    expect(
+      savingsOf([
+        transaction(1, "2026-03-25", 300_000n, salary),
+        transaction(2, "2026-03-26", -200_000n, clothing),
+      ]),
+    ).toEqual([{ netSavings: 100_000n, savingsRate: 3333 }])
+  })
+
+  it("is negative when a month spends more than it earns", () => {
+    expect(
+      savingsOf([
+        transaction(1, "2026-03-25", 1000n, salary),
+        transaction(2, "2026-03-26", -2500n, clothing),
+      ]),
+    ).toEqual([{ netSavings: -1500n, savingsRate: -15_000 }])
+  })
+
+  it("has no savings rate without Revenue", () => {
+    expect(savingsOf([transaction(1, "2026-03-02", -1500n, clothing)])).toEqual([
+      { netSavings: -1500n, savingsRate: null },
+    ])
+  })
+
+  it("leaves Transfers out of Revenue and Expenses, once the caller drops their lines", () => {
+    const out = transaction(1, "2026-03-02", -50_000n, null)
+    const into = transaction(2, "2026-03-03", 50_000n, null)
+    const family = transaction(3, "2026-03-04", -2000n, null)
+
+    expect(
+      totalsOf(withoutTransfers([out, into, family], [{ outflowId: out.id, inflowId: into.id }])),
+    ).toEqual([{ month: "2026-03", revenue: 0n, expenses: 2000n, byCategory: [[null, 2000n]] }])
   })
 })

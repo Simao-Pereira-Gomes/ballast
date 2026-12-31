@@ -10,6 +10,12 @@ describe("Share.of", () => {
     expect(Share.of(7n, 7n)).toEqual({ basisPoints: 10_000 })
   })
 
+  it("is negative for a negative part, rounded like its positive", () => {
+    expect(Share.of(-1n, 4n)).toEqual({ basisPoints: -2500 })
+    expect(Share.of(-1n, 20_000n)).toEqual({ basisPoints: -1 })
+    expect(Share.of(-1n, 1_000_000n)).toEqual({ basisPoints: 0 })
+  })
+
   it("is zero of nothing", () => {
     expect(Share.of(0n, 0n)).toEqual({ basisPoints: 0 })
   })
@@ -31,5 +37,7 @@ describe("Share.format", () => {
     expect(Share.format({ basisPoints: 2550 }, "pt-PT")).toBe("25,5%")
     expect(Share.format({ basisPoints: 2550 }, "en")).toBe("25.5%")
     expect(Share.format({ basisPoints: 10_000 }, "en")).toBe("100%")
+    expect(Share.format({ basisPoints: -15_000 }, "en")).toBe("-150%")
+    expect(Share.format({ basisPoints: -5 }, "en")).toBe("-0.1%")
   })
 })

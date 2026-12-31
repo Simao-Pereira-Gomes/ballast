@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { portuguese, workbookOf } from "../test/integration/workbooks.ts"
 
 test("the Owner opens their first Account from the empty state", async ({ page }) => {
@@ -59,8 +60,9 @@ test("the rail links only the sections that are built", async ({ page }) => {
     "page",
   )
   await expect(sections.getByRole("link", { name: "Review Queue" })).toBeVisible()
+  await expect(sections.getByRole("link", { name: "Reports" })).toBeVisible()
   await expect(sections.getByText("Forecast")).toBeVisible()
-  await expect(sections.getByRole("link")).toHaveCount(2)
+  await expect(sections.getByRole("link")).toHaveCount(3)
 })
 
 test("the Owner adds, edits and deletes manual Transactions and sees the balance follow", async ({
@@ -613,4 +615,45 @@ test("the Owner confirms, undoes and relinks a Transfer, and sets its day window
   await page.getByRole("link", { name: /Pocket out/ }).click()
   await expect(page.getByText("Para Pocket in")).toBeVisible()
   await expect(page.getByRole("button", { name: "Anular transferência interna" })).toBeVisible()
+})
+
+/** Adds money out, dated today, to a new Account, so the current month has something to report. */
+const spend = async (page: Page, account: string) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open Account", exact: true }).click()
+  const open = page.getByRole("dialog", { name: "Open an Account" })
+  await open.getByLabel("Name").fill(account)
+  await open.getByRole("radio", { name: /Operating Cash/ }).check()
+  await open.getByRole("button", { name: "Open Account" }).click()
+  await expect(open).toBeHidden()
+  await page.getByRole("link", { name: new RegExp(account) }).click()
+  await page.getByRole("button", { name: "Add Transaction" }).first().click()
+  const add = page.getByRole("dialog", { name: "Add a Transaction" })
+  await add.getByLabel("Amount").fill("12.50")
+  await add.getByRole("radio", { name: "Money out" }).check()
+  await add.getByLabel("Description").fill("Synthetic report line")
+  await add.getByRole("button", { name: "Save" }).click()
+  await expect(add).toBeHidden()
+}
+
+test("the Owner reads the monthly figures in English and Portuguese", async ({ page }) => {
+  await spend(page, "Reports Account")
+  await page.getByRole("link", { name: "Reports", exact: true }).click()
+
+  await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible()
+  // Other specs share the database, so only the current month's labels are certain.
+  const month = page.getByRole("region").filter({ hasText: "In progress" })
+  await expect(month).toContainText("Revenue")
+  await expect(month).toContainText("Expenses")
+  await expect(month).toContainText("Net Savings")
+  await expect(month).toContainText("Savings rate")
+  await expect(month).toContainText("Lines still to review")
+
+  await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
+  await page.reload()
+  await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible()
+  const mes = page.getByRole("region").filter({ hasText: "Em curso" })
+  await expect(mes).toContainText("Poupança líquida")
+  await expect(mes).toContainText("Taxa de poupança")
+  await expect(mes).toContainText("Movimentos por rever")
 })

@@ -14,14 +14,15 @@ export const whole = 10_000
 
 /**
  * `part` as a share of `total`, rounded half up to a basis point. A zero
- * total gives a zero share. Both must be non-negative.
+ * total gives a zero share. The total must be non-negative; a negative part
+ * gives a negative share, rounded as its positive would be.
  */
 export const of = (part: bigint, total: bigint): Share => {
-  if (part < 0n || total < 0n) throw new RangeError("Share.of: amounts must be non-negative")
+  if (total < 0n) throw new RangeError("Share.of: the total must be non-negative")
   if (total === 0n) return { basisPoints: 0 }
-  const scaled = part * BigInt(whole)
+  const scaled = (part < 0n ? -part : part) * BigInt(whole)
   const rounded = (scaled * 2n + total) / (total * 2n)
-  return { basisPoints: Number(rounded) }
+  return { basisPoints: Number(part < 0n ? -rounded : rounded) }
 }
 
 /** Whether `part` is strictly more than `limit` of `total`, compared exactly. */
@@ -30,8 +31,8 @@ export const exceeds = (part: bigint, total: bigint, limit: Share): boolean =>
 
 /** The share as an exact decimal fraction, e.g. "0.2550" for 25.5%. */
 const asFraction = ({ basisPoints }: Share): string => {
-  const digits = basisPoints.toString().padStart(5, "0")
-  return `${digits.slice(0, -4)}.${digits.slice(-4)}`
+  const digits = Math.abs(basisPoints).toString().padStart(5, "0")
+  return `${basisPoints < 0 ? "-" : ""}${digits.slice(0, -4)}.${digits.slice(-4)}`
 }
 
 const formatters = new Map<Locale, Intl.NumberFormat>()
