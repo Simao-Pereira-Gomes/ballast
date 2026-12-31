@@ -3,17 +3,17 @@ import { PieChart } from "lucide-react"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
-import type { ReserveTargetState } from "@/server/reserve-target.ts"
-import { ReserveTargetCard } from "./reserve-target-card.tsx"
+import type { AllocationState } from "@/server/allocation.ts"
+import { AllocationSteps } from "./allocation-steps.tsx"
 
-/** Where the Owner's money stands. For now, how much the Reserve should hold. */
-export function AllocationPage({ state }: Readonly<{ state: ReserveTargetState }>) {
+/** Where the Owner's money stands. Each waterfall step, live. */
+export function AllocationPage({ state }: Readonly<{ state: AllocationState }>) {
   return (
     <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-40 md:px-10 md:pt-10 md:pb-12">
       <h1 className="text-title">{m.allocation_title()}</h1>
       <div className="mt-8 space-y-4">
         {state.status === "ready" ? (
-          <ReserveTargetCard target={state.target} />
+          <AllocationSteps allocation={state.allocation} />
         ) : (
           <CompactEmpty
             icon={<PieChart className="size-5" aria-hidden />}

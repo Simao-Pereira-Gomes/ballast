@@ -507,7 +507,6 @@
   "profile_employment_choose": "Choose…",
   "repaid_in_instalments": "Repaid in instalments",
   "repaid_in_instalments_hint": "For a mortgage or loan: payments into it count as Essential Expenses. Leave unticked for a card.",
-  "reserve_target_title": "Reserve Target",
   "reserve_provisional": "Provisional",
   "reserve_provisional_hint": "It rests on your estimate until there are three complete months of Transactions.",
   "reserve_months_title": "How many months",
@@ -529,5 +528,19 @@
   "reserve_baseline_review": "Categorise them in Review",
   "reserve_sum": "{months} months × {baseline} = {amount}",
   "allocation_estimate_title": "One more thing",
-  "allocation_estimate_body": "There are under three complete months of Transactions, so add your estimate of a month’s Expenses."
+  "allocation_estimate_body": "There are under three complete months of Transactions, so add your estimate of a month’s Expenses.",
+  "allocation_step_target": "Target",
+  "allocation_step_current": "Current",
+  "allocation_step_gap": "Gap",
+  "allocation_how": "How this was worked out",
+  "allocation_operating_purpose": "For this month’s Expenses.",
+  "allocation_reserve_purpose": "For when your Revenue stops.",
+  "allocation_operating_months": "Months of all your Expenses: {months}",
+  "allocation_money_title": "Where the money is",
+  "allocation_no_accounts": "No Account has this Role yet.",
+  "allocation_above_operating": "Above the Operating Cash target",
+  "allocation_surplus_title": "Investable Surplus",
+  "allocation_surplus_explanation": "What is above the Reserve Target, less anything Operating Cash is short. This is what you can move into Investment.",
+  "total_baseline_title": "All Expenses, per month",
+  "total_baseline_average": "Average per month"
 }

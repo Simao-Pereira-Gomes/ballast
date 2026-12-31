@@ -6,11 +6,21 @@ import {
   Money,
   OwnerId,
   TransactionId,
+  allocationStatus,
   defaultRuleSet,
   essentialBaseline,
+  operatingCashTarget,
   reserveTarget,
+  totalBaseline,
 } from "../src/index.ts"
-import type { Category, FinancialProfile, Transaction, TransferPair } from "../src/index.ts"
+import type {
+  AccountRole,
+  AccountSummary,
+  Category,
+  FinancialProfile,
+  Transaction,
+  TransferPair,
+} from "../src/index.ts"
 
 const owner = Schema.decodeSync(OwnerId)("00000000-0000-4000-8000-000000000001")
 const account = (suffix: string) =>
@@ -248,5 +258,125 @@ describe("reserveTarget", () => {
     if (history === null) throw new Error("expected a baseline")
 
     expect(reserveTarget(defaultRuleSet, profile, history).provisional).toBe(false)
+  })
+})
+
+describe("totalBaseline", () => {
+  const totalOf = (transactions: readonly Transaction[], transfers: readonly TransferPair[] = []) =>
+    totalBaseline({
+      transactions,
+      transfers,
+      categories,
+      instalmentAccounts: new Set([mortgage]),
+      estimate: Money.eur(180_000n),
+      today,
+    })
+
+  it("is the Owner's estimate while history is short", () => {
+    expect(totalOf([])).toEqual({ source: "estimate", amount: Money.eur(180_000n) })
+  })
+
+  it("averages every Expense and loan instalment over the complete months", () => {
+    const out = transaction("2026-09-05", -30_000n, null)
+    const into = transaction("2026-09-05", 30_000n, null, { accountId: mortgage })
+
+    const baseline = totalOf(
+      [
+        transaction("2026-09-01", -60_000n),
+        transaction("2026-09-02", -30_000n, leisure),
+        transaction("2026-09-03", 15_000n, leisure),
+        transaction("2026-09-04", -9_000n, null, { essentialOverride: false }),
+        // Revenue, and interest the instalment pays.
+        transaction("2026-09-06", 200_000n, null),
+        transaction("2026-09-07", -5_000n, null, { accountId: mortgage }),
+        out,
+        into,
+      ],
+      [{ outflowId: out.id, inflowId: into.id }],
+    )
+
+    expect(baseline).toMatchObject({ source: "history", months: 3, amount: Money.eur(38_000n) })
+  })
+})
+
+let accounts = 0
+const accountWith = (role: AccountRole, cents: bigint): AccountSummary => ({
+  id: account(`b${(accounts += 1)}`.padStart(2, "0")),
+  ownerId: owner,
+  name: role,
+  role,
+  currency: "EUR",
+  interestRate: null,
+  repaidInInstalments: false,
+  archived: false,
+  balance: Money.eur(cents),
+  valuation: null,
+})
+
+describe("allocationStatus", () => {
+  // One month of 1 800 € in Operating Cash; a Reserve Target of 7 × 1 200 €.
+  const operating = operatingCashTarget(defaultRuleSet, {
+    source: "estimate",
+    amount: Money.eur(180_000n),
+  })
+  const reserve = reserveTarget(defaultRuleSet, profile, estimate)
+  const statusOf = (held: readonly AccountSummary[]) =>
+    allocationStatus({ accounts: held, operatingCash: operating, reserve })
+
+  it("counts Operating Cash above its target as Reserve", () => {
+    const status = statusOf([
+      accountWith("operating_cash", 250_000n),
+      accountWith("reserve", 500_000n),
+    ])
+
+    expect(status.operatingCash).toMatchObject({
+      current: Money.eur(250_000n),
+      gap: Money.eur(0n),
+    })
+    expect(status.reserve).toMatchObject({
+      aboveOperatingCash: Money.eur(70_000n),
+      current: Money.eur(570_000n),
+      gap: Money.eur(270_000n),
+    })
+    expect(status.surplus).toEqual(Money.eur(0n))
+  })
+
+  it("never fills Operating Cash from the Reserve", () => {
+    const status = statusOf([
+      accountWith("operating_cash", 150_000n),
+      accountWith("reserve", 940_000n),
+    ])
+
+    expect(status.operatingCash.gap).toEqual(Money.eur(30_000n))
+    expect(status.reserve.aboveOperatingCash).toEqual(Money.eur(0n))
+    // 1 000 € above the Reserve Target, less the 300 € Operating Cash is short.
+    expect(status.surplus).toEqual(Money.eur(70_000n))
+  })
+
+  it("never counts Investment or Liability balances", () => {
+    const status = statusOf([
+      accountWith("investment", 900_000n),
+      accountWith("liability", -50_000n),
+    ])
+
+    expect(status.operatingCash).toMatchObject({ current: Money.eur(0n), accounts: [] })
+    expect(status.reserve).toMatchObject({ current: Money.eur(0n), accounts: [] })
+  })
+
+  it("counts an overdrawn Account against its step", () => {
+    const status = statusOf([
+      accountWith("operating_cash", -20_000n),
+      accountWith("operating_cash", 5_000n),
+    ])
+
+    expect(status.operatingCash).toMatchObject({
+      current: Money.eur(-15_000n),
+      gap: Money.eur(195_000n),
+    })
+    expect(status.operatingCash.accounts).toHaveLength(2)
+  })
+
+  it("is the Rule Set's months of total Expenses for Operating Cash", () => {
+    expect(operating).toMatchObject({ months: 1, amount: Money.eur(180_000n), provisional: true })
   })
 })

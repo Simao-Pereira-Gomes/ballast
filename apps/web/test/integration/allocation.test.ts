@@ -3,10 +3,10 @@ import type { AccountId, OwnerId } from "@ballast/core"
 import { layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { expect } from "vitest"
-import { createAccount } from "../../src/server/accounts.ts"
+import { archiveAccount, createAccount } from "../../src/server/accounts.ts"
 import { saveFinancialProfile } from "../../src/server/financial-profile.ts"
 import { createOwner } from "../../src/server/owners.ts"
-import { reserveTargetOf } from "../../src/server/reserve-target.ts"
+import { allocationStatusOf } from "../../src/server/allocation.ts"
 import { addManualTransaction } from "../../src/server/transactions.ts"
 import { linkTransfer } from "../../src/server/transfers.ts"
 import { TestDatabase } from "./database.ts"
@@ -34,12 +34,12 @@ const move = (
   amount: string,
 ) => addManualTransaction(owner, accountId, { date, amount, direction, description: "line" })
 
-layer(TestDatabase)("Reserve Target", (it) => {
+layer(TestDatabase)("Allocation Status", (it) => {
   it.effect("asks for the Financial Profile first", () =>
     Effect.gen(function* () {
       const owner = yield* createOwner
 
-      expect(yield* reserveTargetOf(owner, today)).toEqual({ status: "no_profile" })
+      expect(yield* allocationStatusOf(owner, today)).toEqual({ status: "no_profile" })
     }),
   )
 
@@ -48,9 +48,12 @@ layer(TestDatabase)("Reserve Target", (it) => {
       const owner = yield* createOwner
       yield* saveFinancialProfile(owner, today, profile)
 
-      expect(yield* reserveTargetOf(owner, today)).toMatchObject({
+      expect(yield* allocationStatusOf(owner, today)).toMatchObject({
         status: "ready",
-        target: { months: 7, amount: Money.eur(840_000n), provisional: true },
+        allocation: {
+          operatingCash: { target: { amount: Money.eur(180_000n), provisional: true } },
+          reserve: { target: { months: 7, amount: Money.eur(840_000n), provisional: true } },
+        },
       })
     }),
   )
@@ -62,7 +65,7 @@ layer(TestDatabase)("Reserve Target", (it) => {
       yield* move(owner, current.id, "2026-09-01", "outflow", "10")
       yield* saveFinancialProfile(owner, today, profile)
 
-      expect(yield* reserveTargetOf(owner, Temporal.PlainDate.from("2026-10-15"))).toEqual({
+      expect(yield* allocationStatusOf(owner, Temporal.PlainDate.from("2026-10-15"))).toEqual({
         status: "no_estimate",
       })
     }),
@@ -86,17 +89,53 @@ layer(TestDatabase)("Reserve Target", (it) => {
       }
 
       // Over September to November: 300 uncategorised and 600 of instalments.
-      expect(yield* reserveTargetOf(owner, today)).toMatchObject({
+      expect(yield* allocationStatusOf(owner, today)).toMatchObject({
         status: "ready",
-        target: {
-          baseline: {
-            source: "history",
-            months: 3,
-            uncategorised: Money.eur(10_000n),
-            instalments: Money.eur(20_000n),
+        allocation: {
+          reserve: {
+            target: {
+              baseline: {
+                source: "history",
+                months: 3,
+                uncategorised: Money.eur(10_000n),
+                instalments: Money.eur(20_000n),
+              },
+              amount: Money.eur(210_000n),
+              provisional: false,
+            },
           },
-          amount: Money.eur(210_000n),
-          provisional: false,
+          // Every Expense counts here, the card's lines included.
+          operatingCash: { target: { amount: Money.eur(30_000n), provisional: false } },
+        },
+      })
+    }),
+  )
+
+  it.effect("leaves out archived Accounts and Investments", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      yield* saveFinancialProfile(owner, today, profile)
+      for (const [name, role, amount] of [
+        ["Current", "operating_cash", "2000"],
+        ["Savings", "reserve", "500"],
+        ["Old savings", "reserve", "700"],
+        ["Brokerage", "investment", "900"],
+      ] as const) {
+        const account = yield* open(owner, name, role)
+        yield* move(owner, account.id, "2026-12-01", "inflow", amount)
+        if (name === "Old savings") yield* archiveAccount(owner, account.id)
+      }
+
+      expect(yield* allocationStatusOf(owner, today)).toMatchObject({
+        status: "ready",
+        allocation: {
+          operatingCash: { current: Money.eur(200_000n), accounts: [{ name: "Current" }] },
+          reserve: {
+            current: Money.eur(70_000n),
+            aboveOperatingCash: Money.eur(20_000n),
+            accounts: [{ name: "Savings" }],
+          },
+          surplus: Money.eur(0n),
         },
       })
     }),

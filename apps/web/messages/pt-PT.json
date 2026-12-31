@@ -507,7 +507,6 @@
   "profile_employment_choose": "Escolha…",
   "repaid_in_instalments": "Paga em prestações",
   "repaid_in_instalments_hint": "Para um crédito à habitação ou empréstimo: os pagamentos contam como Despesas essenciais. Não assinale num cartão.",
-  "reserve_target_title": "Objetivo de reserva",
   "reserve_provisional": "Provisório",
   "reserve_provisional_hint": "Baseia-se na sua estimativa até haver três meses completos de Movimentos.",
   "reserve_months_title": "Quantos meses",
@@ -529,5 +528,19 @@
   "reserve_baseline_review": "Atribua-lhes uma Categoria em Rever",
   "reserve_sum": "{months} meses × {baseline} = {amount}",
   "allocation_estimate_title": "Só mais uma coisa",
-  "allocation_estimate_body": "Há menos de três meses completos de Movimentos, por isso indique a sua estimativa das Despesas de um mês."
+  "allocation_estimate_body": "Há menos de três meses completos de Movimentos, por isso indique a sua estimativa das Despesas de um mês.",
+  "allocation_step_target": "Objetivo",
+  "allocation_step_current": "Atual",
+  "allocation_step_gap": "Em falta",
+  "allocation_how": "Como se chegou a este valor",
+  "allocation_operating_purpose": "Para as Despesas deste mês.",
+  "allocation_reserve_purpose": "Para quando a sua Receita parar.",
+  "allocation_operating_months": "Meses de todas as Despesas: {months}",
+  "allocation_money_title": "Onde está o dinheiro",
+  "allocation_no_accounts": "Ainda não há nenhuma Conta com esta função.",
+  "allocation_above_operating": "Acima do objetivo de Dinheiro corrente",
+  "allocation_surplus_title": "Excedente investível",
+  "allocation_surplus_explanation": "O que excede o Objetivo de reserva, menos o que faltar em Dinheiro corrente. É o que pode passar para Investimento.",
+  "total_baseline_title": "Despesas mensais",
+  "total_baseline_average": "Média mensal"
 }

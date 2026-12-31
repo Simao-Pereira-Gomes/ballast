@@ -2,7 +2,7 @@
  * Advice computed from the Rule Set, the Financial Profile and the Owner's
  * history. Results are structured: the interface words the explanation.
  */
-import type { AccountId } from "./account.ts"
+import type { AccountId, AccountRole, AccountSummary } from "./account.ts"
 import { resolveEssential } from "./category.ts"
 import type { Category } from "./category.ts"
 import { firstCompleteMonth, hasEnoughHistory } from "./financial-profile.ts"
@@ -65,30 +65,29 @@ const monthsAveraged = (earliest: Temporal.PlainDate, today: Temporal.PlainDate)
   return { from, to, months: from.until(to, { largestUnit: "months" }).months + 1 }
 }
 
-/**
- * The Essential Baseline from every Transaction of the Owner's and the
- * Transfers among them; `null` when history is short and there is no estimate.
- */
-export const essentialBaseline = ({
-  transactions,
-  transfers,
-  categories,
-  instalmentAccounts,
-  estimate,
-  today,
-}: {
+/** What both baselines are worked out from. */
+export interface History {
   readonly transactions: readonly Transaction[]
   readonly transfers: readonly TransferPair[]
   readonly categories: readonly Category[]
   /** The Liability Accounts repaid in instalments. */
   readonly instalmentAccounts: ReadonlySet<AccountId>
-  readonly estimate: Money.Money | null
   readonly today: Temporal.PlainDate
-}): EssentialBaseline | null => {
+}
+
+/**
+ * What left the Owner's hands over the complete months of history, line by
+ * line and split by where it comes from; `null` while history is short.
+ */
+const expenseSumsOf = ({
+  transactions,
+  transfers,
+  categories,
+  instalmentAccounts,
+  today,
+}: History) => {
   const earliest = earliestOf(transactions)
-  if (earliest === null || !hasEnoughHistory(earliest, today)) {
-    return estimate === null ? null : { source: "estimate", amount: estimate }
-  }
+  if (earliest === null || !hasEnoughHistory(earliest, today)) return null
 
   const { from, to, months } = monthsAveraged(earliest, today)
   const inPeriod = ({ date }: Transaction) => {
@@ -102,17 +101,22 @@ export const essentialBaseline = ({
   const byId = new Map(categories.map((category) => [category.id, category]))
   const essential: Money.Money[] = []
   const uncategorised: Money.Money[] = []
+  const nonEssential: Money.Money[] = []
   // Lines on a loan itself (interest, fees) are left out: its instalments pay them.
-  const expenses = withoutTransfers(transactions, transfers).filter(
+  const own = withoutTransfers(transactions, transfers).filter(
     (t) => inPeriod(t) && !instalmentAccounts.has(t.accountId),
   )
-  for (const transaction of expenses) {
+  for (const transaction of own) {
     const category =
       transaction.categoryId === null ? null : (byId.get(transaction.categoryId) ?? null)
-    const flag = resolveEssential(transaction, category).essential
     const spent = Money.negate(transaction.amount)
+    // Money in is an Expense only as a Refund, into an Expense Category.
+    const isExpense = category === null ? spent.cents > 0n : category.kind === "expense"
+    if (!isExpense) continue
+    const flag = resolveEssential(transaction, category).essential
     if (flag === true) essential.push(spent)
-    else if (flag === null && category === null && spent.cents > 0n) uncategorised.push(spent)
+    else if (flag === null && category === null) uncategorised.push(spent)
+    else nonEssential.push(spent)
   }
 
   const payments = new Set(transfers.map((transfer) => transfer.inflowId))
@@ -120,20 +124,72 @@ export const essentialBaseline = ({
     .filter((t) => payments.has(t.id) && instalmentAccounts.has(t.accountId) && inPeriod(t))
     .map((t) => t.amount)
 
-  const parts = {
-    essential: monthly(total(essential), months),
-    uncategorised: monthly(total(uncategorised), months),
-    instalments: monthly(total(instalments), months),
+  return {
+    months,
+    from,
+    to,
+    essential: total(essential),
+    uncategorised: total(uncategorised),
+    nonEssential: total(nonEssential),
+    instalments: total(instalments),
   }
-  const sum = total(Object.values(parts))
+}
+
+const notBelowZero = (amount: Money.Money) => (amount.cents < 0n ? zero : amount)
+
+/**
+ * The Essential Baseline from every Transaction of the Owner's and the
+ * Transfers among them; `null` when history is short and there is no estimate.
+ */
+export const essentialBaseline = ({
+  estimate,
+  ...history
+}: History & { readonly estimate: Money.Money | null }): EssentialBaseline | null => {
+  const sums = expenseSumsOf(history)
+  if (sums === null) {
+    return estimate === null ? null : { source: "estimate", amount: estimate }
+  }
+
+  const { from, to, months } = sums
+  const parts = {
+    essential: monthly(sums.essential, months),
+    uncategorised: monthly(sums.uncategorised, months),
+    instalments: monthly(sums.instalments, months),
+  }
   return {
     source: "history",
-    amount: sum.cents < 0n ? zero : sum,
+    amount: notBelowZero(total(Object.values(parts))),
     months,
     from,
     to,
     ...parts,
   }
+}
+
+/** A month of all Expenses, what Operating Cash is sized on. */
+export type TotalBaseline =
+  | { readonly source: "estimate"; readonly amount: Money.Money }
+  | {
+      readonly source: "history"
+      readonly amount: Money.Money
+      readonly months: number
+      readonly from: Temporal.PlainYearMonth
+      readonly to: Temporal.PlainYearMonth
+    }
+
+/** Every Expense and loan instalment, averaged over the same months. */
+export const totalBaseline = ({
+  estimate,
+  ...history
+}: History & { readonly estimate: Money.Money | null }): TotalBaseline | null => {
+  const sums = expenseSumsOf(history)
+  if (sums === null) {
+    return estimate === null ? null : { source: "estimate", amount: estimate }
+  }
+
+  const { essential, uncategorised, nonEssential, instalments, months, from, to } = sums
+  const sum = total([essential, uncategorised, nonEssential, instalments])
+  return { source: "history", amount: notBelowZero(monthly(sum, months)), months, from, to }
 }
 
 /** The Reserve Target and every step that led to it. */
@@ -197,5 +253,88 @@ export const reserveTarget = (
     baseline,
     amount: Money.eur(baseline.amount.cents * BigInt(months)),
     provisional: baseline.source === "estimate",
+  }
+}
+
+/** How much Operating Cash should hold, and why. */
+export interface OperatingCashTarget {
+  readonly months: number
+  readonly baseline: TotalBaseline
+  readonly amount: Money.Money
+  readonly provisional: boolean
+}
+
+export const operatingCashTarget = (
+  ruleSet: RuleSet,
+  baseline: TotalBaseline,
+): OperatingCashTarget => ({
+  months: ruleSet.operatingCashMonths,
+  baseline,
+  amount: Money.eur(baseline.amount.cents * BigInt(ruleSet.operatingCashMonths)),
+  provisional: baseline.source === "estimate",
+})
+
+/** One step of the Allocation Waterfall that money fills up to a target. */
+export interface AllocationStep<Target> {
+  readonly target: Target
+  readonly current: Money.Money
+  /** How much is missing; zero once the target is met. */
+  readonly gap: Money.Money
+  /** The Accounts whose balances make up `current`. */
+  readonly accounts: readonly AccountSummary[]
+}
+
+/** Where the Owner's money stands against the Allocation Waterfall right now. */
+export interface AllocationStatus {
+  readonly operatingCash: AllocationStep<OperatingCashTarget>
+  readonly reserve: AllocationStep<ReserveTarget> & {
+    /** The part of `current` that is Operating Cash above its target. */
+    readonly aboveOperatingCash: Money.Money
+  }
+  /** What is left over once both are met: the amount to move into Investment. */
+  readonly surplus: Money.Money
+}
+
+const gapTo = (target: Money.Money, current: Money.Money) =>
+  notBelowZero(Money.subtract(target, current))
+
+/** `accounts` are the Owner's active ones; archived ones are left to the caller. */
+export const allocationStatus = ({
+  accounts,
+  operatingCash,
+  reserve,
+}: {
+  readonly accounts: readonly AccountSummary[]
+  readonly operatingCash: OperatingCashTarget
+  readonly reserve: ReserveTarget
+}): AllocationStatus => {
+  const withRole = (role: AccountRole) => accounts.filter((account) => account.role === role)
+  const operatingAccounts = withRole("operating_cash")
+  const reserveAccounts = withRole("reserve")
+  const balanceOf = (held: readonly AccountSummary[]) =>
+    total(held.map((account) => account.balance))
+
+  const operatingCurrent = balanceOf(operatingAccounts)
+  const aboveOperatingCash = notBelowZero(Money.subtract(operatingCurrent, operatingCash.amount))
+  const operatingGap = gapTo(operatingCash.amount, operatingCurrent)
+  const reserveCurrent = Money.add(balanceOf(reserveAccounts), aboveOperatingCash)
+
+  return {
+    operatingCash: {
+      target: operatingCash,
+      current: operatingCurrent,
+      gap: operatingGap,
+      accounts: operatingAccounts,
+    },
+    reserve: {
+      target: reserve,
+      current: reserveCurrent,
+      gap: gapTo(reserve.amount, reserveCurrent),
+      accounts: reserveAccounts,
+      aboveOperatingCash,
+    },
+    surplus: notBelowZero(
+      Money.subtract(Money.subtract(reserveCurrent, reserve.amount), operatingGap),
+    ),
   }
 }
