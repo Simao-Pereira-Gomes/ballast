@@ -9,6 +9,8 @@ import {
   InvalidTransaction,
   MatchNotFound,
   TransactionNotFound,
+  TransferNotAllowed,
+  TransferNotFound,
 } from "@ballast/core"
 import { Effect } from "effect"
 
@@ -26,6 +28,8 @@ type Gone =
   | HoldingNotFound
   | ImportNotFound
   | MatchNotFound
+  | TransferNotFound
+  | TransferNotAllowed
   | CategoryUnavailable
   | EssentialUnavailable
 
@@ -34,6 +38,8 @@ const isGone = (error: unknown): error is Gone =>
   error instanceof HoldingNotFound ||
   error instanceof ImportNotFound ||
   error instanceof MatchNotFound ||
+  error instanceof TransferNotFound ||
+  error instanceof TransferNotAllowed ||
   error instanceof CategoryUnavailable ||
   error instanceof EssentialUnavailable
 

@@ -5,6 +5,7 @@ import { archiveAccount, changeAccount, unarchiveAccount } from "../server/funct
 import { setCategory, setEssential } from "../server/functions/categories.ts"
 import { addHolding, changeHolding, removeHolding } from "../server/functions/holdings.ts"
 import { importStatement, undoImport } from "../server/functions/imports.ts"
+import { linkTransfer, unlinkTransfer } from "../server/functions/transfers.ts"
 import {
   addTransaction,
   deleteTransaction,
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/accounts/$accountId")({
 })
 
 function AccountLedgerRoute() {
-  const { account, transactions, categories, holdings, imports, discrepancies } =
+  const { account, transactions, categories, holdings, imports, discrepancies, transfers } =
     Route.useLoaderData()
   const router = useRouter()
   const add = useServerFn(addTransaction)
@@ -34,6 +35,8 @@ function AccountLedgerRoute() {
   const addHoldingFn = useServerFn(addHolding)
   const changeHoldingFn = useServerFn(changeHolding)
   const removeHoldingFn = useServerFn(removeHolding)
+  const link = useServerFn(linkTransfer)
+  const unlink = useServerFn(unlinkTransfer)
 
   const refreshAfter = async <R extends { readonly ok: boolean; readonly reason?: string }>(
     result: R,
@@ -50,6 +53,13 @@ function AccountLedgerRoute() {
       holdings={holdings}
       imports={imports}
       discrepancies={discrepancies}
+      transfers={transfers}
+      onLinkTransfer={async (transaction, otherId) =>
+        refreshAfter(await link({ data: { transactionId: transaction.id, otherId } }))
+      }
+      onUnlinkTransfer={async (transaction) =>
+        refreshAfter(await unlink({ data: { transactionId: transaction.id } }))
+      }
       onAdd={async (details) =>
         refreshAfter(await add({ data: { accountId: account.id, ...details } }))
       }
