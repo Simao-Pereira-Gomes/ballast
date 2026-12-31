@@ -15,6 +15,7 @@ import { Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { getAccount, listAccounts } from "./accounts.ts"
 import { CurrentOwner } from "./owners.ts"
+import { currentRuleSet } from "./rule-sets.ts"
 
 const HoldingRow = Schema.Struct({
   id: HoldingId,
@@ -178,7 +179,13 @@ export const investmentOverview = (ownerId: OwnerId) =>
       (account) => account.role === "investment",
     )
     const overall = breakdown(holdings)
-    return { accounts, overall, concentrated: concentratedStocks(overall) }
+    const { concentrationLimit } = yield* currentRuleSet(ownerId)
+    return {
+      accounts,
+      overall,
+      concentrationLimit,
+      concentrated: concentratedStocks(overall, concentrationLimit),
+    }
   })
 
 export const investmentOverviewOfCurrentOwner = Effect.gen(function* () {

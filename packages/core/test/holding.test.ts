@@ -222,7 +222,9 @@ describe("concentratedStocks", () => {
       stock("Apple", "AAPL", 120_000n),
       stock("Galp", "GALP", 100_000n),
     ])
-    expect(concentratedStocks(overall).map((slice) => slice.name)).toEqual(["Apple"])
+    expect(concentratedStocks(overall, { basisPoints: 1_000 }).map((slice) => slice.name)).toEqual([
+      "Apple",
+    ])
   })
 
   it("takes another limit", () => {

@@ -1,6 +1,7 @@
 import { OwnerId } from "@ballast/core"
 import { Context, Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
+import { ensureDefaultRuleSet } from "./rule-sets.ts"
 import { ensureStarterCategories } from "./starter-categories.ts"
 
 /** The Owner whose data the current request works on. */
@@ -24,6 +25,7 @@ export const ensureDefaultOwner = Effect.gen(function* () {
     Effect.orDie,
   )
   yield* ensureStarterCategories(owner.id)
+  yield* ensureDefaultRuleSet(owner.id)
   return owner.id
 })
 
@@ -34,5 +36,6 @@ export const createOwner = Effect.gen(function* () {
     yield* sql`INSERT INTO owner DEFAULT VALUES RETURNING id`,
   ).pipe(Effect.orDie)
   yield* ensureStarterCategories(owner.id)
+  yield* ensureDefaultRuleSet(owner.id)
   return owner.id
 })

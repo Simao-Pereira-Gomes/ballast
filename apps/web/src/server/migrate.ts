@@ -13,6 +13,7 @@ import categorisationRules from "./migrations/0011_categorisation_rules.ts"
 import transfers from "./migrations/0012_transfers.ts"
 import transferMemory from "./migrations/0013_transfer_memory.ts"
 import financialProfile from "./migrations/0014_financial_profile.ts"
+import ruleSets from "./migrations/0015_rule_sets.ts"
 
 const applyMigrations = Migrator.make({})
 
@@ -33,6 +34,7 @@ export const migrate = applyMigrations({
     "0012_transfers": transfers,
     "0013_transfer_memory": transferMemory,
     "0014_financial_profile": financialProfile,
+    "0015_rule_sets": ruleSets,
   }),
   table: "schema_migration",
 })

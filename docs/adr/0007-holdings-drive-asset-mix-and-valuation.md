@@ -16,7 +16,7 @@ An Investment Account's **Asset Mix** used to be typed in as whole percentages a
 - A **stock**: always equity.
 - **Other**: a crypto-asset, a bond, an actively managed fund, and so on.
 
-Individual stocks above the **Concentration Limit** (10% of all Investment by default) are flagged. The limit is a named core parameter that moves into the Rule Set once the Rule Set exists. Overlapping indexes (e.g. MSCI World and S&P 500) are not detected, because that needs index composition data Ballast doesn't have.
+Individual stocks above the **Concentration Limit** (10% of all Investment by default) are flagged. The limit is a Rule Set parameter. Overlapping indexes (e.g. MSCI World and S&P 500) are not detected, because that needs index composition data Ballast doesn't have.
 
 **Ready for a price feed, without one.** A Holding may record how many **units** it holds (exact, up to 8 decimals, enough for crypto-assets) and a **ticker**. Neither is used for any calculation yet. They exist so that a later market data feed can set values as units × price. Adding that feed is a separate decision, because it brings network I/O and a third-party dependency into a local, single-Owner app (ADR 0001).
 

@@ -167,12 +167,6 @@ export const decodeHoldingDetails = (
   })
 }
 
-/**
- * The Concentration Limit: the largest share of all Investment any single
- * stock should be. A Rule Set parameter once the Rule Set exists (ADR 0007).
- */
-export const defaultConcentrationLimit: Share.Share = { basisPoints: 1_000 }
-
 /** Some of the money in a breakdown: its value and its share of the whole. */
 export interface Slice {
   readonly value: Money.Money
@@ -298,6 +292,6 @@ export const breakdown = (holdings: readonly HoldingDetails[]): HoldingsBreakdow
  */
 export const concentratedStocks = (
   overall: HoldingsBreakdown,
-  limit: Share.Share = defaultConcentrationLimit,
+  limit: Share.Share,
 ): readonly StockSlice[] =>
   overall.byStock.filter((stock) => Share.exceeds(stock.value.cents, overall.total.cents, limit))
