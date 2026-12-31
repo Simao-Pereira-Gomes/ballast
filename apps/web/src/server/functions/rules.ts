@@ -19,6 +19,8 @@ export type { RuleProblem } from "@ballast/core"
 /** The shape the Rule form submits; the Rules service checks it. */
 const RuleForm = Schema.Struct({ pattern: Schema.String, categoryId: Schema.String })
 
+export type RuleFormDetails = typeof RuleForm.Type
+
 const RuleRef = Schema.Struct({ ruleId: Schema.String })
 
 export const getRulesPage = createServerFn({ method: "GET" }).handler(() =>
@@ -30,7 +32,7 @@ export const previewRuleReapplication = createServerFn({ method: "GET" }).handle
 )
 
 export const applyRulesToPast = createServerFn({ method: "POST" }).handler(() =>
-  runQuery(reapplyRulesForCurrentOwner),
+  runAction(reapplyRulesForCurrentOwner),
 )
 
 export const addRule = createServerFn({ method: "POST" })

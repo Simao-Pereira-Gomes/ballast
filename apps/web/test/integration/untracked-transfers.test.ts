@@ -6,9 +6,15 @@ import { archiveAccount, createAccount } from "../../src/server/accounts.ts"
 import { categorise, listCategories } from "../../src/server/categories.ts"
 import { importStatement, listImports, undoImport } from "../../src/server/imports.ts"
 import { confirmMatch, listMatchSuggestions } from "../../src/server/matches.ts"
+import { createRule } from "../../src/server/rules.ts"
 import { createOwner } from "../../src/server/owners.ts"
 import { listReviewItems } from "../../src/server/review.ts"
-import { addManualTransaction, listTransactions } from "../../src/server/transactions.ts"
+import {
+  addManualTransaction,
+  deleteTransaction,
+  editManualTransaction,
+  listTransactions,
+} from "../../src/server/transactions.ts"
 import { listTransfers, unlinkTransfer } from "../../src/server/transfers.ts"
 import {
   dismissTransferSuggestion,
@@ -144,10 +150,8 @@ layer(TestDatabase)("Transfers to an untracked Account", (it) => {
 
       yield* unlinkTransfer(owner, first.id)
 
-      expect((yield* queue(owner)).map(([kind]) => kind)).toEqual([
-        "uncategorised",
-        "uncategorised",
-      ])
+      expect(yield* queue(owner)).toEqual([["uncategorised", first.id]])
+      expect(yield* listTransactions(owner, broker.id)).toEqual([])
     }),
   )
 
@@ -190,6 +194,177 @@ layer(TestDatabase)("Transfers to an untracked Account", (it) => {
       const [record] = yield* listImports(owner, current.id)
       yield* undoImport(owner, record?.id ?? "")
       expect(yield* suggestedFor).toEqual([])
+    }),
+  )
+
+  it.effect("removes the added line with its partner", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const out = yield* spend(owner, current.id, "Corretora")
+      yield* transferToAccount(owner, out.id, broker.id)
+
+      yield* deleteTransaction(owner, out.id)
+
+      expect(yield* listTransactions(owner, broker.id)).toEqual([])
+    }),
+  )
+
+  it.effect("removes the added line when an Import with its partner is undone", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      yield* importStatement(owner, current.id, { name: "a.xls", bytes: workbookOf(portuguese) })
+      const rent = (yield* listTransactions(owner, current.id)).find((t) =>
+        t.description.startsWith("Renda"),
+      )
+      yield* transferToAccount(owner, rent?.id ?? "", broker.id)
+
+      const [record] = yield* listImports(owner, current.id)
+      yield* undoImport(owner, record?.id ?? "")
+
+      expect(yield* listTransactions(owner, broker.id)).toEqual([])
+    }),
+  )
+
+  it.effect("removes the added line when an edit breaks the Transfer, not otherwise", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const out = yield* spend(owner, current.id, "Corretora")
+      yield* transferToAccount(owner, out.id, broker.id)
+      const details = { direction: "outflow", description: "Corretora", amount: "50.00" }
+
+      yield* editManualTransaction(owner, out.id, { ...details, date: "2026-09-05" })
+      expect(yield* listTransactions(owner, broker.id)).toHaveLength(1)
+
+      yield* editManualTransaction(owner, out.id, {
+        ...details,
+        date: "2026-09-05",
+        amount: "51.00",
+      })
+      expect(yield* listTransactions(owner, broker.id)).toEqual([])
+    }),
+  )
+
+  it.effect("keeps a bank line Matched with the added one, but not the entry put back alone", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const out = yield* spend(owner, current.id, "Trf. Corretora", "2026-09-18", "120.00")
+      yield* transferToAccount(owner, out.id, broker.id)
+      const bytes = workbookOf(portuguese)
+      const added = (yield* listTransactions(owner, broker.id))[0]?.id
+      const matchAdded = Effect.gen(function* () {
+        yield* importStatement(owner, broker.id, { name: "a.xls", bytes })
+        const match = (yield* listMatchSuggestions(owner)).find((s) => s.manual.source === "manual")
+        yield* confirmMatch(owner, match?.manual.id ?? "", match?.imported.id ?? "")
+        return match?.imported.id ?? ""
+      })
+      expect(added).toBeDefined()
+      const bank = yield* matchAdded
+
+      yield* unlinkTransfer(owner, bank)
+      expect((yield* listTransactions(owner, broker.id)).map((t) => t.id)).toContain(bank)
+
+      const [record] = yield* listImports(owner, broker.id)
+      yield* undoImport(owner, record?.id ?? "")
+      expect(yield* listTransactions(owner, broker.id)).toEqual([])
+    }),
+  )
+
+  it.effect(
+    "puts the added entry back, still tied to its Transfer, when the Import is undone",
+    () =>
+      Effect.gen(function* () {
+        const { owner, current, broker } = yield* setup
+        const out = yield* spend(owner, current.id, "Trf. Corretora", "2026-09-18", "120.00")
+        yield* transferToAccount(owner, out.id, broker.id)
+        yield* importStatement(owner, broker.id, { name: "a.xls", bytes: workbookOf(portuguese) })
+        const [match] = yield* listMatchSuggestions(owner)
+        yield* confirmMatch(owner, match?.manual.id ?? "", match?.imported.id ?? "")
+
+        const [record] = yield* listImports(owner, broker.id)
+        yield* undoImport(owner, record?.id ?? "")
+        expect(yield* listTransactions(owner, broker.id)).toHaveLength(1)
+
+        yield* deleteTransaction(owner, out.id)
+        expect(yield* listTransactions(owner, broker.id)).toEqual([])
+      }),
+  )
+
+  it.effect("links an opposite line the other Account already has, adding no copy", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const out = yield* spend(owner, current.id, "Corretora")
+      const into = yield* addManualTransaction(owner, broker.id, {
+        date: "2026-09-03",
+        amount: "50.00",
+        direction: "inflow",
+        description: "Deposit",
+      })
+
+      yield* transferToAccount(owner, out.id, broker.id)
+
+      expect(yield* listTransactions(owner, broker.id)).toHaveLength(1)
+      expect(yield* listTransfers(owner)).toEqual([{ outflowId: out.id, inflowId: into.id }])
+      // It was the Owner's own entry, so undoing the Transfer leaves it.
+      yield* unlinkTransfer(owner, out.id)
+      expect(yield* listTransactions(owner, broker.id)).toHaveLength(1)
+    }),
+  )
+
+  it.effect("adds a copy when the opposite line is outside the day window", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const out = yield* spend(owner, current.id, "Corretora")
+      yield* addManualTransaction(owner, broker.id, {
+        date: "2026-09-05",
+        amount: "50.00",
+        direction: "inflow",
+        description: "Deposit",
+      })
+
+      yield* transferToAccount(owner, out.id, broker.id)
+
+      expect(yield* listTransactions(owner, broker.id)).toHaveLength(2)
+    }),
+  )
+
+  it.effect("also suggests lines a Rule categorised, never ones categorised by hand", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const first = yield* spend(owner, current.id, "Renda Casa Exemplo", "2026-08-04", "650.00")
+      yield* transferToAccount(owner, first.id, broker.id)
+      const [category] = yield* listCategories(owner)
+      yield* createRule(owner, { pattern: "renda", categoryId: category?.id ?? "" })
+      yield* importStatement(owner, current.id, { name: "a.xls", bytes: workbookOf(portuguese) })
+      const ruled = (yield* listTransactions(owner, current.id)).find(
+        (t) => t.source === "import" && t.description.startsWith("Renda"),
+      )
+      expect(ruled?.categoryId).toBe(category?.id)
+      const suggested = queue(owner).pipe(
+        Effect.map((items) => items.filter(([kind]) => kind === "transfer_to_account")),
+      )
+      expect(yield* suggested).toEqual([["transfer_to_account", ruled?.id, broker.id]])
+
+      yield* categorise(owner, ruled?.id ?? "", category?.id ?? "")
+      expect(yield* suggested).toEqual([])
+
+      const second = (yield* listTransactions(owner, current.id)).find((t) => t.id === ruled?.id)
+      expect(second?.categoryReason).toEqual({ source: "manual" })
+    }),
+  )
+
+  it.effect("confirms the suggestion for a line a Rule categorised", () =>
+    Effect.gen(function* () {
+      const { owner, current, broker } = yield* setup
+      const first = yield* spend(owner, current.id, "Renda Casa Exemplo", "2026-08-04", "650.00")
+      yield* transferToAccount(owner, first.id, broker.id)
+      const [category] = yield* listCategories(owner)
+      yield* createRule(owner, { pattern: "renda", categoryId: category?.id ?? "" })
+      yield* importStatement(owner, current.id, { name: "a.xls", bytes: workbookOf(portuguese) })
+      const [item] = (yield* queue(owner)).filter(([kind]) => kind === "transfer_to_account")
+
+      yield* transferToAccount(owner, item?.[1] ?? "", broker.id)
+
+      expect(yield* listTransfers(owner)).toHaveLength(2)
     }),
   )
 })

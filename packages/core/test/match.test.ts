@@ -162,6 +162,27 @@ describe("mergeMatch", () => {
     expect(mergeMatch(m, i).merged.categoryReason).toEqual(byRule)
   })
 
+  it("keeps a Category the Owner removed by hand, whatever a Rule gave the bank's line", () => {
+    const groceries = Schema.decodeSync(CategoryId)("00000000-0000-4000-8000-0000000000c1")
+    const removed = {
+      ...manual(1, "2026-09-10", -1250n),
+      categoryReason: { source: "manual" } as const,
+    }
+    const byRule = {
+      ...imported(2, "2026-09-10", -1250n),
+      categoryId: groceries,
+      categoryReason: { source: "rule", ruleId: null } as const,
+    }
+    const byHand = { ...byRule, categoryReason: { source: "manual" } as const }
+
+    expect(mergeMatch(removed, byRule).merged).toMatchObject({
+      categoryId: null,
+      categoryReason: { source: "manual" },
+    })
+    // A Category given to the bank's line by hand is no Rule's doing, so it stays.
+    expect(mergeMatch(removed, byHand).merged.categoryId).toBe(groceries)
+  })
+
   it("appends the manual description after notes the Owner already wrote", () => {
     const m = { ...manual(1, "2026-09-10", -1250n), notes: "with Ana" }
 

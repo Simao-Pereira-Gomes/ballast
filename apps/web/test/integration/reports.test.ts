@@ -102,7 +102,8 @@ layer(TestDatabase)("The monthly report", (it) => {
       yield* archiveAccount(owner, current.id)
 
       expect(yield* report(owner)).toEqual([
-        expect.objectContaining({ revenue: 0n, expenses: 2000n, unreviewed: 1 }),
+        // Archived, its uncategorised line is no longer waiting for review.
+        expect.objectContaining({ revenue: 0n, expenses: 2000n, unreviewed: 0 }),
       ])
     }),
   )

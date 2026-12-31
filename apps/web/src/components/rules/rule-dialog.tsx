@@ -1,4 +1,4 @@
-import type { CategorisationRule, Category, CategoryKind, RuleProblem } from "@ballast/core"
+import type { CategorisationRule, Category, RuleProblem } from "@ballast/core"
 import { useState } from "react"
 import type { SubmitEvent } from "react"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
@@ -13,24 +13,14 @@ import {
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { m } from "@/paraglide/messages.js"
-import { categoryPath } from "@/ui/category-names.ts"
+import type { RuleFormDetails } from "@/server/functions/rules.ts"
+import { categoryPath, kindHeading } from "@/ui/category-names.ts"
 import { ruleProblemMessage } from "@/ui/rule-problems.ts"
-
-/** What the Rule form submits, as typed. The core checks it. */
-export interface RuleFormDetails {
-  readonly pattern: string
-  readonly categoryId: string
-}
 
 export type RuleOutcome =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: "invalid"; readonly problems: readonly RuleProblem[] }
   | { readonly ok: false; readonly reason: "gone" }
-
-const kindHeading: Record<CategoryKind, () => string> = {
-  expense: m.category_expenses,
-  revenue: m.category_revenue,
-}
 
 const fieldClassName =
   "h-12 w-full rounded-2xl bg-secondary px-4 text-base md:text-base dark:bg-secondary"

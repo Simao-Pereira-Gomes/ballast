@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label.tsx"
 import { m } from "@/paraglide/messages.js"
 import { categoryPath } from "@/ui/category-names.ts"
 import { ruleProblemMessage } from "@/ui/rule-problems.ts"
-import type { RuleFormDetails, RuleOutcome } from "./rule-dialog.tsx"
+import type { RuleOutcome } from "./rule-dialog.tsx"
+import type { RuleFormDetails } from "@/server/functions/rules.ts"
 
 /** What categorising by hand comes back with: whether it saved, and the Rule to offer. */
 export type CategoriseOutcome =

@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { RulesPage } from "../components/rules/rules-page.tsx"
 import {
@@ -10,6 +10,7 @@ import {
   previewRuleReapplication,
   removeRule,
 } from "../server/functions/rules.ts"
+import { useRefreshAfter } from "../ui/use-refresh-after.ts"
 
 export const Route = createFileRoute("/settings_/rules")({
   loader: () => getRulesPage(),
@@ -18,7 +19,6 @@ export const Route = createFileRoute("/settings_/rules")({
 
 function RulesRoute() {
   const { rules, categories } = Route.useLoaderData()
-  const router = useRouter()
   const add = useServerFn(addRule)
   const change = useServerFn(changeRule)
   const move = useServerFn(moveRule)
@@ -26,12 +26,7 @@ function RulesRoute() {
   const preview = useServerFn(previewRuleReapplication)
   const reapply = useServerFn(applyRulesToPast)
 
-  const refreshAfter = async <R extends { readonly ok: boolean; readonly reason?: string }>(
-    result: R,
-  ): Promise<R> => {
-    if (result.ok || result.reason === "gone") await router.invalidate()
-    return result
-  }
+  const refreshAfter = useRefreshAfter()
 
   return (
     <RulesPage
@@ -47,9 +42,8 @@ function RulesRoute() {
       onDelete={async (rule) => refreshAfter(await remove({ data: { ruleId: rule.id } }))}
       onPreviewReapply={() => preview()}
       onReapply={async () => {
-        const applied = await reapply()
-        await router.invalidate()
-        return applied
+        const applied = await refreshAfter(await reapply())
+        return applied.value
       }}
     />
   )

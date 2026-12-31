@@ -5,10 +5,19 @@ import { SqlClient } from "effect/sql/SqlClient"
  * Transfers to an untracked Account (#40). `transfer_memory` holds what the
  * Owner said of one line, so lines like it on the same Account are suggested;
  * `dismissed_transfer_suggestion` holds the lines they said no for.
+ * `added_for_transfer` marks a line Ballast added as the other side of one,
+ * which goes when its Transfer does; a confirmed Match remembers the mark.
  */
 export default Effect.gen(function* () {
   const sql = yield* SqlClient
 
+  yield* sql.unsafe(`
+    ALTER TABLE transaction ADD COLUMN added_for_transfer boolean NOT NULL DEFAULT false
+  `)
+  yield* sql.unsafe(`
+    ALTER TABLE confirmed_match
+      ADD COLUMN manual_added_for_transfer boolean NOT NULL DEFAULT false
+  `)
   yield* sql.unsafe(`
     CREATE TABLE transfer_memory (
       owner_id uuid NOT NULL REFERENCES owner (id),

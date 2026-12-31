@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { CategoriesPage } from "../components/categories/categories-page.tsx"
 import {
@@ -7,6 +7,7 @@ import {
   editCategory,
   getCategorySettings,
 } from "../server/functions/categories.ts"
+import { useRefreshAfter } from "../ui/use-refresh-after.ts"
 
 export const Route = createFileRoute("/settings_/categories")({
   loader: () => getCategorySettings(),
@@ -15,17 +16,11 @@ export const Route = createFileRoute("/settings_/categories")({
 
 function CategoriesRoute() {
   const { categories, uses, rules } = Route.useLoaderData()
-  const router = useRouter()
   const add = useServerFn(createCategory)
   const change = useServerFn(editCategory)
   const remove = useServerFn(deleteCategory)
 
-  const refreshAfter = async <R extends { readonly ok: boolean; readonly reason?: string }>(
-    result: R,
-  ): Promise<R> => {
-    if (result.ok || result.reason === "gone") await router.invalidate()
-    return result
-  }
+  const refreshAfter = useRefreshAfter()
 
   return (
     <CategoriesPage

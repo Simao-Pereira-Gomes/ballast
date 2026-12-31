@@ -8,7 +8,8 @@ import { categoryPath } from "@/ui/category-names.ts"
 import { ReapplyDialog } from "./reapply-dialog.tsx"
 import type { ReapplyCounts } from "./reapply-dialog.tsx"
 import { RuleDialog } from "./rule-dialog.tsx"
-import type { RuleFormDetails, RuleOutcome } from "./rule-dialog.tsx"
+import type { RuleOutcome } from "./rule-dialog.tsx"
+import type { RuleFormDetails } from "@/server/functions/rules.ts"
 
 /** The Owner's Categorisation Rules in priority order, to add, edit, reorder and delete. */
 export function RulesPage({
@@ -91,12 +92,11 @@ export function RulesPage({
           className="mt-4 divide-y divide-border overflow-hidden rounded-3xl bg-card shadow-sm"
         >
           {rules.map((rule, index) => (
-            <li key={rule.id} className="flex items-center gap-2 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">
-                  {m.rule_contains({ pattern: rule.pattern })}
-                </p>
-                <p className="truncate text-sm text-muted-foreground">
+            <li key={rule.id} className="flex flex-wrap items-center justify-end gap-2 px-5 py-3">
+              {/* A line of its own on phones, where the buttons would leave the text no room. */}
+              <div className="min-w-0 basis-full break-words sm:basis-0 sm:grow">
+                <p className="font-semibold">{m.rule_contains({ pattern: rule.pattern })}</p>
+                <p className="text-sm text-muted-foreground">
                   {categoryPath(categories, rule.categoryId)}
                 </p>
               </div>

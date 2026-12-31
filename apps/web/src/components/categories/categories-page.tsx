@@ -1,19 +1,14 @@
-import type { Category, CategoryId, CategoryKind } from "@ballast/core"
+import type { Category, CategoryId } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
 import { ArrowLeft, ChevronRight, Plus } from "lucide-react"
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
 import { categoryIcon } from "@/ui/category-icons.ts"
-import { categoryName, categoryPath } from "@/ui/category-names.ts"
+import { categoryName, categoryPath, kindHeading } from "@/ui/category-names.ts"
 import { inTreeOrder } from "@/ui/category-tree.ts"
 import { CategoryDialog } from "./category-dialog.tsx"
 import type { CategoryActions, CategoryDialogMode } from "./category-dialog.tsx"
-
-const kindHeading: Record<CategoryKind, () => string> = {
-  expense: m.category_expenses,
-  revenue: m.category_revenue,
-}
 
 /** The Owner's Category hierarchy, where Categories are added, changed and removed. */
 export function CategoriesPage({

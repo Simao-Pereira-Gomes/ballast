@@ -1,5 +1,5 @@
 import { fitsDirection, takesEssentialOverride } from "@ballast/core"
-import type { Category, CategoryId, CategoryKind, Transaction } from "@ballast/core"
+import type { Category, CategoryId, Transaction } from "@ballast/core"
 import { Check, Search } from "lucide-react"
 import { useState } from "react"
 import { SegmentedChoice } from "@/components/settings/segmented-choice.tsx"
@@ -16,14 +16,9 @@ import { Input } from "@/components/ui/input.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { categoryIcon } from "@/ui/category-icons.ts"
-import { categoryName, categoryPath } from "@/ui/category-names.ts"
+import { categoryName, categoryPath, kindHeading } from "@/ui/category-names.ts"
 import { filterCategories } from "@/ui/filter-categories.ts"
 import { formatMoney } from "@/ui/format.ts"
-
-const kindHeading: Record<CategoryKind, () => string> = {
-  expense: m.category_expenses,
-  revenue: m.category_revenue,
-}
 
 /** What a Category is being chosen for: one Transaction, or several lines at once. */
 type CategorySubject = Pick<Transaction, "amount" | "description" | "categoryId"> &

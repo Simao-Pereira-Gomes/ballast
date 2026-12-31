@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { listCategories } from "./categories.ts"
 import { CurrentOwner } from "./owners.ts"
-import { listReviewItems } from "./review.ts"
+import { listReviewLines } from "./review.ts"
 import { columns, decodeRows } from "./transactions.ts"
 import { listTransfers } from "./transfers.ts"
 
@@ -34,23 +34,13 @@ const listReportedTransactions = (ownerId: OwnerId) =>
 /**
  * Revenue, Expenses, Net Savings and savings rate for each month with
  * Transactions, newest first. The month `today` falls in is in progress. A
- * month's unreviewed lines are those with no Category or in a suggestion the
- * Owner hasn't decided, so its figures may still change.
+ * month's unreviewed lines are those waiting in the Review Queue, so its figures
+ * may still change.
  */
 export const monthlyReport = (ownerId: OwnerId, today: Temporal.PlainDate) =>
   Effect.gen(function* () {
     const transactions = yield* listReportedTransactions(ownerId)
-    const suggested = new Set(
-      (yield* listReviewItems(ownerId)).flatMap((item) => {
-        if (item.kind === "match") return [item.manual.id, item.imported.id]
-        if (item.kind === "transfer") return [item.outflow.id, item.inflow.id]
-        return []
-      }),
-    )
-    const unreviewed = Map.groupBy(
-      transactions.filter((t) => t.categoryId === null || suggested.has(t.id)),
-      monthOf,
-    )
+    const unreviewed = Map.groupBy(yield* listReviewLines(ownerId), monthOf)
     const current = today.toString().slice(0, 7)
 
     return monthlyTotals(transactions, yield* listCategories(ownerId))

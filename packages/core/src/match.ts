@@ -74,22 +74,28 @@ export interface MatchSnapshot {
  * Merges a confirmed Match: the imported Transaction survives with the bank's
  * date, amount and description, and the Owner's manual description joins its
  * notes. The manual Transaction's Category and Essential override win when it has
- * them. The manual Transaction's own details are returned as a snapshot.
+ * them, and a Category removed from it by hand stays removed unless the bank's
+ * line was given one by hand. The manual Transaction's own details are returned
+ * as a snapshot.
  */
 export const mergeMatch = (
   manual: Transaction,
   imported: Transaction,
-): { readonly merged: Transaction; readonly snapshot: MatchSnapshot } => ({
-  merged: {
+): { readonly merged: Transaction; readonly snapshot: MatchSnapshot } => {
+  const manualDecides =
+    manual.categoryId !== null ||
+    (manual.categoryReason.source === "manual" && imported.categoryReason.source !== "manual")
+  const category = manualDecides ? manual : imported
+  const merged: Transaction = {
     ...imported,
-    categoryId: manual.categoryId ?? imported.categoryId,
+    categoryId: category.categoryId,
     essentialOverride: manual.essentialOverride ?? imported.essentialOverride,
-    categoryReason: manual.categoryId === null ? imported.categoryReason : manual.categoryReason,
+    categoryReason: category.categoryReason,
     notes: [imported.notes, manual.notes, manual.description]
       .filter((part) => part !== null)
       .join("\n"),
-  },
-  snapshot: {
+  }
+  const snapshot: MatchSnapshot = {
     date: manual.date,
     amount: manual.amount,
     description: manual.description,
@@ -97,8 +103,9 @@ export const mergeMatch = (
     categoryId: manual.categoryId,
     essentialOverride: manual.essentialOverride,
     categoryReason: manual.categoryReason,
-  },
-})
+  }
+  return { merged, snapshot }
+}
 
 /** The pair isn't a Match currently suggested to this Owner: unknown, already decided, or not theirs. */
 export class MatchNotFound extends Data.TaggedError("MatchNotFound")<{

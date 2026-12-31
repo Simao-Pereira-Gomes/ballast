@@ -13,6 +13,7 @@ import {
   editTransaction,
   getAccountLedger,
 } from "../server/functions/transactions.ts"
+import { useRefreshAfter } from "../ui/use-refresh-after.ts"
 
 export const Route = createFileRoute("/accounts/$accountId")({
   loader: ({ params }) => getAccountLedger({ data: { accountId: params.accountId } }),
@@ -40,12 +41,7 @@ function AccountLedgerRoute() {
   const link = useServerFn(linkTransfer)
   const unlink = useServerFn(unlinkTransfer)
 
-  const refreshAfter = async <R extends { readonly ok: boolean; readonly reason?: string }>(
-    result: R,
-  ): Promise<R> => {
-    if (result.ok || result.reason === "gone") await router.invalidate()
-    return result
-  }
+  const refreshAfter = useRefreshAfter()
 
   return (
     <AccountLedgerPage

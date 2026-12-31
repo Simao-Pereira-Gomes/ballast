@@ -23,6 +23,7 @@ import { listHoldings } from "./holdings.ts"
 import { listImports } from "./imports.ts"
 import { CurrentOwner } from "./owners.ts"
 import { listRules } from "./rules.ts"
+import { removeLeftoverTransferLines } from "./transfer-links.ts"
 import { lineTransfersOfCurrentOwner } from "./transfers.ts"
 
 const TransactionRow = Schema.Struct({
@@ -161,6 +162,7 @@ export const editManualTransaction = (ownerId: OwnerId, transactionId: string, i
               AND o.id = l.outflow_id AND i.id = l.inflow_id
               AND (o.amount_cents >= 0 OR o.amount_cents <> -i.amount_cents)
           `
+          yield* removeLeftoverTransferLines(ownerId)
           return transaction
         }),
       )
@@ -175,14 +177,21 @@ export const deleteTransaction = (ownerId: OwnerId, transactionId: string) =>
   Effect.gen(function* () {
     const id = yield* asTransactionId(transactionId)
     const sql = yield* SqlClient
-    const rows = yield* decodeRows(
-      yield* sql`
-        DELETE FROM transaction
-        WHERE owner_id = ${ownerId} AND id = ${id}
-        RETURNING ${sql.literal(columns)}
-      `,
-    )
-    yield* affected(transactionId, rows)
+    yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const rows = yield* decodeRows(
+            yield* sql`
+              DELETE FROM transaction
+              WHERE owner_id = ${ownerId} AND id = ${id}
+              RETURNING ${sql.literal(columns)}
+            `,
+          )
+          yield* affected(transactionId, rows)
+          yield* removeLeftoverTransferLines(ownerId)
+        }),
+      )
+      .pipe(Effect.catchTag("SqlError", Effect.die))
   })
 
 /** The Transactions on one of the Owner's Accounts, newest first. */

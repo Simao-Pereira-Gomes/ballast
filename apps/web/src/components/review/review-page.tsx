@@ -5,7 +5,8 @@ import { useRef, useState } from "react"
 import type { AccountFormDetails, AccountOutcome } from "@/components/accounts/account-dialog.tsx"
 import { RuleOffer } from "@/components/rules/rule-offer.tsx"
 import type { CategoriseOutcome } from "@/components/rules/rule-offer.tsx"
-import type { RuleFormDetails, RuleOutcome } from "@/components/rules/rule-dialog.tsx"
+import type { RuleOutcome } from "@/components/rules/rule-dialog.tsx"
+import type { RuleFormDetails } from "@/server/functions/rules.ts"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
@@ -335,9 +336,9 @@ function Side({
   return (
     <div className="min-w-0">
       <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
-      <p className="mt-1 truncate font-semibold">{description}</p>
+      <p className="mt-1 line-clamp-2 font-semibold break-words">{description}</p>
       <p className="text-sm text-muted-foreground">
-        {date} · {amount}
+        {date} · <span className="whitespace-nowrap">{amount}</span>
       </p>
     </div>
   )

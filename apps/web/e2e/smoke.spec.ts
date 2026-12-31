@@ -544,6 +544,16 @@ test("the Owner overrides the Essential flag of one Transaction, in either langu
   await page.keyboard.press("Escape")
   await expect(chip).toHaveText("Food › Restaurants · Essential (override)")
 
+  // The override outlives the Category, and the line still says so.
+  await chip.click()
+  await picker.getByRole("button", { name: "Remove Category" }).click()
+  await expect(picker).toBeHidden()
+  const bare = ledger.getByRole("button", { name: /Add Category/ })
+  await expect(bare).toHaveText("Add Category · Essential (override)")
+  await bare.click()
+  await picker.getByRole("button", { name: "Restaurants" }).click()
+  await expect(picker).toBeHidden()
+
   await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
   await page.reload()
   const chipPt = page.getByRole("button", { name: /Restaurantes/ })
@@ -647,7 +657,7 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await expect(month).toContainText("Expenses")
   await expect(month).toContainText("Net Savings")
   await expect(month).toContainText("Savings rate")
-  await expect(month).toContainText("Lines still to review")
+  await expect(month).toContainText("Transactions still to review")
 
   // The breakdown starts on the current month, and the period stays in the address.
   const breakdown = page.getByRole("region", { name: "Expenses by Category" })

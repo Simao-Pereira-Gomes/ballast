@@ -14,9 +14,16 @@ import { Effect, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { accountsOfCurrentOwner } from "./accounts.ts"
 import { listMatchSuggestions } from "./matches.ts"
+import type { MatchSuggestionView } from "./matches.ts"
 import { CurrentOwner } from "./owners.ts"
 import { columns, decodeRows } from "./transactions.ts"
-import { forgetRememberedTransfer, listRejectedTransfers, listTransfers } from "./transfer-links.ts"
+import {
+  forgetRememberedTransfer,
+  insertTransfer,
+  listRejectedTransfers,
+  listTransfers,
+  removeLeftoverTransferLines,
+} from "./transfer-links.ts"
 
 export { listTransfers } from "./transfer-links.ts"
 
@@ -93,6 +100,16 @@ export const listTransferSuggestions = (ownerId: OwnerId) =>
     })
   })
 
+/** The ids of the lines in a suggestion the Owner hasn't decided. */
+export const linesWaitingOnSuggestion = (
+  matches: readonly MatchSuggestionView[],
+  transfers: readonly TransferSuggestionView[],
+): ReadonlySet<string> =>
+  new Set([
+    ...matches.flatMap((s) => [s.manual.id, s.imported.id]),
+    ...transfers.flatMap((s) => [s.outflow.id, s.inflow.id]),
+  ])
+
 const decodeIds = Schema.decodeUnknownOption(Schema.Tuple([TransactionId, TransactionId]))
 
 /**
@@ -131,20 +148,6 @@ const withBothLocked = <A, E, E2, R>(
       .pipe(Effect.catchTag("SqlError", Effect.die))
   })
 
-const insertTransfer = (ownerId: OwnerId, outflow: Transaction, inflow: Transaction) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient
-    // A pair the Owner links after all is no longer a rejected one.
-    yield* sql`
-      DELETE FROM rejected_transfer
-      WHERE owner_id = ${ownerId} AND outflow_id = ${outflow.id} AND inflow_id = ${inflow.id}
-    `
-    yield* sql`
-      INSERT INTO transfer (owner_id, outflow_id, inflow_id)
-      VALUES (${ownerId}, ${outflow.id}, ${inflow.id})
-    `
-  })
-
 /** Decides one suggested Transfer, failing with `TransferNotFound` if it is no longer suggested. */
 const decide = <A, E, R>(
   ownerId: OwnerId,
@@ -166,7 +169,7 @@ const decide = <A, E, R>(
 /** Confirms a suggested Transfer. Each side keeps its Category, which totals ignore. */
 export const confirmTransfer = (ownerId: OwnerId, outflowId: string, inflowId: string) =>
   decide(ownerId, outflowId, inflowId, ({ outflow, inflow }) =>
-    insertTransfer(ownerId, outflow, inflow),
+    insertTransfer(ownerId, outflow.id, inflow.id),
   )
 
 /** Rejects a suggested Transfer: the pair is not suggested again. */
@@ -193,14 +196,14 @@ export const linkTransfer = (ownerId: OwnerId, firstId: string, secondId: string
       const free = withoutTransfers([first, second], yield* listTransfers(ownerId))
       if (free.length !== 2 || !canTransfer(first, second)) return yield* refused
       const [outflow, inflow] = first.amount.cents < 0n ? [first, second] : [second, first]
-      return yield* insertTransfer(ownerId, outflow, inflow)
+      return yield* insertTransfer(ownerId, outflow.id, inflow.id)
     }),
   )
 }
 
 /**
- * Undoes the Transfer a Transaction is in. Both Transactions stay and the pair
- * counts as rejected. Fails with `TransferNotFound` when there is none.
+ * Undoes the Transfer a Transaction is in. The pair counts as rejected, and
+ * both Transactions stay, except a line Ballast added for the Transfer. Fails with `TransferNotFound` when there is none.
  */
 export const unlinkTransfer = (ownerId: OwnerId, transactionId: string) =>
   Effect.gen(function* () {
@@ -236,6 +239,7 @@ export const unlinkTransfer = (ownerId: OwnerId, transactionId: string) =>
               yield* forgetRememberedTransfer(ownerId, rememberTransfer(leg, other.accountId))
             }
           }
+          yield* removeLeftoverTransferLines(ownerId)
         }),
       )
       .pipe(Effect.catchTag("SqlError", Effect.die))

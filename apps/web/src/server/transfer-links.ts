@@ -21,6 +21,39 @@ export const listTransfers = (ownerId: OwnerId) =>
     )
   })
 
+/** Links two of the Owner's Transactions as a Transfer. */
+export const insertTransfer = (ownerId: OwnerId, outflowId: string, inflowId: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient
+    // A pair the Owner links after all is no longer a rejected one.
+    yield* sql`
+      DELETE FROM rejected_transfer
+      WHERE owner_id = ${ownerId} AND outflow_id = ${outflowId} AND inflow_id = ${inflowId}
+    `
+    yield* sql`
+      INSERT INTO transfer (owner_id, outflow_id, inflow_id)
+      VALUES (${ownerId}, ${outflowId}, ${inflowId})
+    `
+  })
+
+/**
+ * Removes the lines Ballast added as the other side of a Transfer that is no
+ * more. One since Matched with a bank line is the bank's line, so it stays. Run
+ * inside the database transaction that may have ended a Transfer.
+ */
+export const removeLeftoverTransferLines = (ownerId: OwnerId) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient
+    yield* sql`
+      DELETE FROM transaction t
+      WHERE t.owner_id = ${ownerId} AND t.added_for_transfer
+        AND NOT EXISTS (
+          SELECT 1 FROM transfer l
+          WHERE l.owner_id = t.owner_id AND t.id IN (l.outflow_id, l.inflow_id)
+        )
+    `
+  })
+
 /** The pairs the Owner said are not Transfers. */
 export const listRejectedTransfers = (ownerId: OwnerId) =>
   Effect.gen(function* () {

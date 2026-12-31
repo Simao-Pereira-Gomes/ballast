@@ -8,7 +8,7 @@ import { listMatchSuggestions } from "./matches.ts"
 import { CurrentOwner } from "./owners.ts"
 import { columns, decodeRows } from "./transactions.ts"
 import { listDismissedSuggestions, listRememberedTransfers } from "./transfer-links.ts"
-import { listTransferSuggestions, listTransfers } from "./transfers.ts"
+import { linesWaitingOnSuggestion, listTransferSuggestions, listTransfers } from "./transfers.ts"
 
 /** One thing waiting for the Owner. Recurring Items come later. */
 export type ReviewItem =
@@ -39,8 +39,8 @@ export type ReviewItem =
       readonly transaction: Transaction
     }
 
-/** The Transactions with no Category on the Owner's active Accounts, newest first. */
-const listUncategorised = (ownerId: OwnerId) =>
+/** The Transactions with no Category of the Owner's own on active Accounts, newest first. */
+const listOpenToSuggestion = (ownerId: OwnerId) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient
     return yield* decodeRows(
@@ -48,7 +48,7 @@ const listUncategorised = (ownerId: OwnerId) =>
         SELECT ${sql.literal(columns)}
         FROM transaction
         WHERE owner_id = ${ownerId}
-          AND category_id IS NULL
+          AND (category_id IS NULL OR category_source = 'rule')
           AND account_id IN (
             SELECT id FROM account WHERE owner_id = ${ownerId} AND archived_at IS NULL
           )
@@ -59,19 +59,23 @@ const listUncategorised = (ownerId: OwnerId) =>
 
 /**
  * Everything awaiting the Owner: suggested Matches, suggested Transfers, lines
- * like one marked as a Transfer, then uncategorised lines. A line in a suggestion is waiting on that decision, so
- * it isn't listed as uncategorised too; a Transfer's lines need no Category.
+ * like one marked as a Transfer (whether uncategorised or categorised by a
+ * Rule), then uncategorised lines. A line in a suggestion is waiting on that
+ * decision, so it isn't listed as uncategorised too; a Transfer's lines need no
+ * Category.
  */
 export const listReviewItems = (ownerId: OwnerId) =>
   Effect.gen(function* () {
-    const matches = (yield* listMatchSuggestions(ownerId)).map((s): ReviewItem => ({
+    const matchSuggestions = yield* listMatchSuggestions(ownerId)
+    const transferSuggestions = yield* listTransferSuggestions(ownerId)
+    const matches = matchSuggestions.map((s): ReviewItem => ({
       kind: "match",
       accountId: s.manual.accountId,
       manual: s.manual,
       imported: s.imported,
       daysApart: s.daysApart,
     }))
-    const transfers = (yield* listTransferSuggestions(ownerId)).map((s): ReviewItem => ({
+    const transfers = transferSuggestions.map((s): ReviewItem => ({
       kind: "transfer",
       accountId: s.outflow.accountId,
       outflow: s.outflow,
@@ -79,15 +83,10 @@ export const listReviewItems = (ownerId: OwnerId) =>
       daysApart: s.daysApart,
     }))
     const spokenFor = new Set([
-      ...matches.flatMap((item) =>
-        item.kind === "match" ? [item.manual.id, item.imported.id] : [],
-      ),
-      ...transfers.flatMap((item) =>
-        item.kind === "transfer" ? [item.outflow.id, item.inflow.id] : [],
-      ),
+      ...linesWaitingOnSuggestion(matchSuggestions, transferSuggestions),
       ...(yield* listTransfers(ownerId)).flatMap((t) => [t.outflowId, t.inflowId]),
     ])
-    const free = (yield* listUncategorised(ownerId)).filter(
+    const free = (yield* listOpenToSuggestion(ownerId)).filter(
       (transaction) => !spokenFor.has(transaction.id),
     )
     const dismissed = yield* listDismissedSuggestions(ownerId)
@@ -111,7 +110,7 @@ export const listReviewItems = (ownerId: OwnerId) =>
           ]
     })
     const uncategorised = free
-      .filter((transaction) => !suggested.has(transaction.id))
+      .filter((transaction) => transaction.categoryId === null && !suggested.has(transaction.id))
       .map((transaction): ReviewItem => ({
         kind: "uncategorised",
         accountId: transaction.accountId,
@@ -120,10 +119,28 @@ export const listReviewItems = (ownerId: OwnerId) =>
     return [...matches, ...transfers, ...remembered, ...uncategorised]
   })
 
-/** How many items wait in the Review Queue, for the navigation badge. */
+const linesOf = (item: ReviewItem): readonly Transaction[] => {
+  if (item.kind === "match") return [item.manual, item.imported]
+  if (item.kind === "transfer") return [item.outflow, item.inflow]
+  return [item.transaction]
+}
+
+/** The Transactions waiting in the Review Queue, each once however many items it is in. */
+export const listReviewLines = (ownerId: OwnerId) =>
+  listReviewItems(ownerId).pipe(
+    Effect.map((items) => [
+      ...new Map(items.flatMap(linesOf).map((line) => [line.id, line])).values(),
+    ]),
+  )
+
+/** How many Transactions wait in the Review Queue. */
+export const reviewCount = (ownerId: OwnerId) =>
+  listReviewLines(ownerId).pipe(Effect.map((lines) => lines.length))
+
+/** The navigation badge. */
 export const reviewCountOfCurrentOwner = Effect.gen(function* () {
   const owner = yield* CurrentOwner
-  return (yield* listReviewItems(owner.id)).length
+  return yield* reviewCount(owner.id)
 })
 
 /**

@@ -139,8 +139,10 @@ export function UncategorisedLines({
                     className="size-5 shrink-0 accent-primary"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{line.description}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
+                    <span className="line-clamp-2 font-semibold break-words">
+                      {line.description}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
                       {formatDay(line.date)} ·{" "}
                       {accounts.find((account) => account.id === line.accountId)?.name}
                     </span>

@@ -23,6 +23,7 @@ import { CurrentOwner } from "./owners.ts"
 import { listRules } from "./rules.ts"
 import { decodeSpreadsheet } from "./spreadsheet.ts"
 import { storedRuleId, storedSource } from "./transactions.ts"
+import { removeLeftoverTransferLines } from "./transfer-links.ts"
 
 /** A bank export as uploaded: its file name and contents. */
 export interface ImportFile {
@@ -233,6 +234,7 @@ export const undoImport = (ownerId: OwnerId, importId: string) =>
           // Manual entries merged into this Import's lines come back as the Owner typed them.
           yield* restoreMergedManualEntries(ownerId, id)
           yield* sql`DELETE FROM transaction WHERE owner_id = ${ownerId} AND import_id = ${id}`
+          yield* removeLeftoverTransferLines(ownerId)
           return yield* sql`DELETE FROM import WHERE owner_id = ${ownerId} AND id = ${id} RETURNING id`
         }),
       )

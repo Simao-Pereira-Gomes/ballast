@@ -47,7 +47,8 @@ import { transactionTerms } from "@/ui/transaction-terms.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
 import { RuleOffer } from "@/components/rules/rule-offer.tsx"
 import type { CategoriseOutcome } from "@/components/rules/rule-offer.tsx"
-import type { RuleFormDetails, RuleOutcome } from "@/components/rules/rule-dialog.tsx"
+import type { RuleOutcome } from "@/components/rules/rule-dialog.tsx"
+import type { RuleFormDetails } from "@/server/functions/rules.ts"
 import { CategoryPicker } from "./category-picker.tsx"
 import { TransactionDialog } from "./transaction-dialog.tsx"
 import { TransferLinkDialog } from "./transfer-link-dialog.tsx"
@@ -583,14 +584,8 @@ function TransactionRow({
                 : "bg-secondary text-secondary-foreground",
             )}
           >
-            {category === undefined ? (
-              m.category_add()
-            ) : (
-              <>
-                {categoryPath(categories, category.id)}
-                {flag !== undefined && ` · ${flag}`}
-              </>
-            )}
+            {category === undefined ? m.category_add() : categoryPath(categories, category.id)}
+            {flag !== undefined && ` · ${flag}`}
           </button>
         )}
         {reason !== undefined && (

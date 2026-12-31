@@ -8,7 +8,7 @@ import { categorise, categoriseMany, listCategories } from "../../src/server/cat
 import { importStatement } from "../../src/server/imports.ts"
 import { rejectMatch } from "../../src/server/matches.ts"
 import { createOwner } from "../../src/server/owners.ts"
-import { listReviewItems } from "../../src/server/review.ts"
+import { listReviewItems, reviewCount } from "../../src/server/review.ts"
 import { addManualTransaction, listTransactions } from "../../src/server/transactions.ts"
 import { TestDatabase } from "./database.ts"
 import { portuguese, workbookOf } from "./workbooks.ts"
@@ -119,6 +119,28 @@ layer(TestDatabase)("Review Queue", (it) => {
       expect(unfitting._tag).toBe("CategoryUnavailable")
       expect(notTheirs._tag).toBe("TransactionNotFound")
       expect(yield* waiting(owner)).toEqual(["Received", "Spent"])
+    }),
+  )
+
+  it.effect("counts each waiting line once, however many suggestions it is in", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      const current = yield* openAccount(owner, "Current")
+      const savings = yield* openAccount(owner, "Savings")
+      const other = yield* openAccount(owner, "Other")
+      // One money out with two possible other sides: two suggestions, three lines.
+      yield* spend(owner, current.id, "2026-10-01", "Out")
+      for (const account of [savings, other]) {
+        yield* addManualTransaction(owner, account.id, {
+          date: "2026-10-01",
+          amount: "12.34",
+          direction: "inflow",
+          description: "In",
+        })
+      }
+
+      expect(yield* listReviewItems(owner)).toHaveLength(2)
+      expect(yield* reviewCount(owner)).toBe(3)
     }),
   )
 })

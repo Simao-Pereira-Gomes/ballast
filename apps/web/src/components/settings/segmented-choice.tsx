@@ -42,7 +42,7 @@ export function SegmentedChoice<Value extends string>({
             key={choice.value}
             lang={choice.lang}
             className={cn(
-              "relative flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors",
+              "relative flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-center text-sm font-medium text-muted-foreground transition-colors",
               "has-checked:bg-card has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm",
               "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
             )}
@@ -58,7 +58,7 @@ export function SegmentedChoice<Value extends string>({
               className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0"
             />
             {choice.icon && <choice.icon className="size-4 shrink-0 max-sm:hidden" aria-hidden />}
-            <span className="truncate">{choice.label}</span>
+            <span className="min-w-0 break-words">{choice.label}</span>
           </label>
         ))}
       </div>
