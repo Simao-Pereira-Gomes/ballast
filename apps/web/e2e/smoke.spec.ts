@@ -421,7 +421,7 @@ test("the Owner filters the Categories by name, ignoring case and accents", asyn
   await expect(page.getByText("Saúde › Farmácia · Essencial")).toBeVisible()
 
   // Each opening starts unfiltered.
-  await page.getByText("Saúde › Farmácia").click()
+  await page.getByText("Saúde › Farmácia · Essencial").click()
   await expect(filter).toHaveValue("")
 })
 

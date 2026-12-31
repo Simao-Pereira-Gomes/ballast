@@ -44,3 +44,26 @@ export const normaliseDescription = (description: string): string =>
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
+
+/** Words the bank puts before who was paid or who paid. */
+const bankPrefix =
+  /^(?:compra|trf\.?(?: mb way)?(?: para| de)?|transfer[eê]ncia(?: mb way)?(?: para| de)?|d[eé]bito direc?to|pagamento de servi[cç]os|mb way(?: para| de)?) /
+
+/** Card digits or a reference between the bank's words and the name. */
+const leadingReference = /^(?:[\d*#./-]{4,} )+/
+
+/** Words with no letters at the end: references, dates, card digits and the dashes before them. */
+const trailingNumbers = /(?: [\d*#.,:/–-]+)+$/
+
+/**
+ * The part of a description that says who it was, in normalised form: without
+ * the bank's opening words and the numbers at the end, so it is shared by the
+ * next such line. A description with nothing else keeps them.
+ */
+export const descriptionPattern = (description: string): string => {
+  const full = normaliseDescription(description)
+  const stripped = full.replace(trailingNumbers, "")
+  const trimmed = /\p{L}/u.test(stripped) ? stripped : full
+  const name = trimmed.replace(bankPrefix, "").replace(leadingReference, "")
+  return name === "" ? trimmed : name
+}

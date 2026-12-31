@@ -1,6 +1,9 @@
 import { Inbox } from "lucide-react"
-import type { Category, CategoryId } from "@ballast/core"
+import type { Category, CategoryId, RuleDetails } from "@ballast/core"
 import { useRef, useState } from "react"
+import { RuleOffer } from "@/components/rules/rule-offer.tsx"
+import type { CategoriseOutcome } from "@/components/rules/rule-offer.tsx"
+import type { RuleFormDetails, RuleOutcome } from "@/components/rules/rule-dialog.tsx"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
@@ -33,6 +36,7 @@ export function ReviewPage({
   accounts,
   categories,
   onCategorise,
+  onAcceptRule,
   onConfirm,
   onReject,
   onConfirmTransfer,
@@ -44,7 +48,8 @@ export function ReviewPage({
   onCategorise: (
     transactionIds: readonly string[],
     categoryId: CategoryId | null,
-  ) => Promise<{ readonly ok: boolean }>
+  ) => Promise<CategoriseOutcome>
+  onAcceptRule: (details: RuleFormDetails) => Promise<RuleOutcome>
   onConfirm: (pair: Pair) => Promise<DecisionOutcome>
   onReject: (pair: Pair) => Promise<DecisionOutcome>
   onConfirmTransfer: (legs: TransferLegs) => Promise<DecisionOutcome>
@@ -52,6 +57,7 @@ export function ReviewPage({
 }>) {
   const [busy, setBusy] = useState<string | undefined>()
   const [gone, setGone] = useState(false)
+  const [ruleOffer, setRuleOffer] = useState<RuleDetails | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
   async function decide(key: string, action: () => Promise<DecisionOutcome>) {
@@ -216,12 +222,29 @@ export function ReviewPage({
               lines={uncategorised.map((item) => item.transaction)}
               accounts={accounts}
               categories={categories}
-              onCategorise={onCategorise}
+              onCategorise={async (transactionIds, categoryId) => {
+                const outcome = await onCategorise(transactionIds, categoryId)
+                setRuleOffer(outcome.ok ? outcome.value : null)
+                return outcome
+              }}
+              // The offer would cover the selection bar, so picking more lines dismisses it.
+              onSelect={() => {
+                setRuleOffer(null)
+              }}
               focusAfter={heading}
             />
           )}
         </>
       )}
+      <RuleOffer
+        proposal={ruleOffer}
+        categories={categories}
+        onAccept={onAcceptRule}
+        onDismiss={() => {
+          setRuleOffer(null)
+          heading.current?.focus()
+        }}
+      />
     </main>
   )
 }
