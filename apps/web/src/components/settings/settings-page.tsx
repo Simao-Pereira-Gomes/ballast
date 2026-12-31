@@ -27,6 +27,13 @@ export function SettingsPage({
           <TransferWindowSetting days={transferWindowDays} onChoose={onChooseTransferWindow} />
         </section>
         <Link
+          to="/settings/categories"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-card p-5 font-semibold text-card-foreground shadow-sm outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {m.categories_title()}
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
+        <Link
           to="/settings/rules"
           className="flex items-center justify-between gap-3 rounded-2xl bg-card p-5 font-semibold text-card-foreground shadow-sm outline-ring hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2"
         >
