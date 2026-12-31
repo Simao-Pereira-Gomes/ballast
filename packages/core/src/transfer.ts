@@ -1,6 +1,9 @@
 import { Data, Result, Schema } from "effect"
+import type { AccountId } from "./account.ts"
+import { descriptionWithoutReferences } from "./description.ts"
 import * as Money from "./money.ts"
-import type { Transaction, TransactionId } from "./transaction.ts"
+import { directionOf } from "./transaction.ts"
+import type { Direction, Transaction, TransactionId } from "./transaction.ts"
 
 /** The Pairing Engine's day window for Transfers, until the Owner chooses another. */
 export const defaultTransferWindowDays = 3
@@ -95,6 +98,50 @@ export const suggestTransfers = (
     )
     .map(({ out, into, daysApart }) => ({ outflowId: out.id, inflowId: into.id, daysApart }))
 }
+
+/**
+ * What the Owner said about one line: lines like it, on the same Account, are
+ * Transfers with another Account. Nothing is read into the bank's wording.
+ */
+export interface RememberedTransfer {
+  readonly accountId: AccountId
+  readonly direction: Direction
+  /** The description, without its trailing reference numbers. */
+  readonly description: string
+  readonly counterpartId: AccountId
+}
+
+/** What to remember of a line the Owner marked as a Transfer to the `counterpartId` Account. */
+export const rememberTransfer = (
+  line: Transaction,
+  counterpartId: AccountId,
+): RememberedTransfer => ({
+  accountId: line.accountId,
+  direction: directionOf(line),
+  description: descriptionWithoutReferences(line.description),
+  counterpartId,
+})
+
+/**
+ * The lines that look like one the Owner marked, each with the Account to
+ * suggest. `remembered` is newest first: the latest answer wins.
+ */
+export const suggestRememberedTransfers = (
+  lines: readonly Transaction[],
+  remembered: readonly RememberedTransfer[],
+): { readonly transactionId: TransactionId; readonly counterpartId: AccountId }[] =>
+  lines.flatMap((line) => {
+    const description = descriptionWithoutReferences(line.description)
+    const found = remembered.find(
+      (memory) =>
+        memory.accountId === line.accountId &&
+        memory.direction === directionOf(line) &&
+        memory.description === description,
+    )
+    return found === undefined
+      ? []
+      : [{ transactionId: line.id, counterpartId: found.counterpartId }]
+  })
 
 /** The pair isn't a Transfer (suggested or confirmed, as asked) of this Owner's: unknown, already decided, or not theirs. */
 export class TransferNotFound extends Data.TaggedError("TransferNotFound") {}

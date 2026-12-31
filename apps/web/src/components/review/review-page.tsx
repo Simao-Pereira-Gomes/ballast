@@ -1,6 +1,8 @@
+import { directionOf } from "@ballast/core"
 import { Inbox } from "lucide-react"
 import type { Category, CategoryId, RuleDetails } from "@ballast/core"
 import { useRef, useState } from "react"
+import type { AccountFormDetails, AccountOutcome } from "@/components/accounts/account-dialog.tsx"
 import { RuleOffer } from "@/components/rules/rule-offer.tsx"
 import type { CategoriseOutcome } from "@/components/rules/rule-offer.tsx"
 import type { RuleFormDetails, RuleOutcome } from "@/components/rules/rule-dialog.tsx"
@@ -29,7 +31,8 @@ interface TransferLegs {
  * The Review Queue: everything awaiting the Owner, one section per kind of
  * item. Suggested Matches are grouped by Account, each showing the Owner's
  * entry beside the bank's line with Confirm and Reject; suggested Transfers,
- * each with its two sides, and uncategorised lines follow.
+ * each with its two sides, lines like one marked as a Transfer, and
+ * uncategorised lines follow.
  */
 export function ReviewPage({
   items,
@@ -41,6 +44,9 @@ export function ReviewPage({
   onReject,
   onConfirmTransfer,
   onRejectTransfer,
+  onTransferToAccount,
+  onDismissSuggestion,
+  onOpenAccount,
 }: Readonly<{
   items: readonly ReviewItem[]
   accounts: readonly { id: string; name: string }[]
@@ -54,6 +60,14 @@ export function ReviewPage({
   onReject: (pair: Pair) => Promise<DecisionOutcome>
   onConfirmTransfer: (legs: TransferLegs) => Promise<DecisionOutcome>
   onRejectTransfer: (legs: TransferLegs) => Promise<DecisionOutcome>
+  onTransferToAccount: (choice: {
+    transactionId: string
+    accountId: string
+  }) => Promise<DecisionOutcome>
+  onDismissSuggestion: (line: { transactionId: string }) => Promise<DecisionOutcome>
+  onOpenAccount: (
+    details: AccountFormDetails,
+  ) => Promise<AccountOutcome & { readonly value?: { readonly id: string } }>
 }>) {
   const [busy, setBusy] = useState<string | undefined>()
   const [gone, setGone] = useState(false)
@@ -73,6 +87,7 @@ export function ReviewPage({
 
   const matches = items.filter((item) => item.kind === "match")
   const transfers = items.filter((item) => item.kind === "transfer")
+  const known = items.filter((item) => item.kind === "transfer_to_account")
   const accountName = (id: string) => accounts.find((account) => account.id === id)?.name ?? ""
   const uncategorised = items.filter((item) => item.kind === "uncategorised")
   const groups = accounts
@@ -217,11 +232,67 @@ export function ReviewPage({
               </ul>
             </section>
           )}
+          {known.length > 0 && (
+            <section className="mt-8" aria-labelledby="review-known-transfers">
+              <h2 id="review-known-transfers" className="text-lg font-semibold">
+                {m.review_known_transfers_title()}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {m.review_known_transfers_intro()}
+              </p>
+              <ul className="mt-3 space-y-3">
+                {known.map(({ transaction, counterpartId }) => {
+                  const label =
+                    directionOf(transaction) === "outflow" ? m.transfer_to : m.transfer_from
+                  return (
+                    <li key={transaction.id} className="rounded-3xl bg-card p-5 shadow-sm">
+                      <Side
+                        label={label({ account: accountName(counterpartId) })}
+                        description={transaction.description}
+                        date={`${formatDay(transaction.date)} · ${accountName(transaction.accountId)}`}
+                        amount={formatMoney(transaction.amount)}
+                      />
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        <Button
+                          disabled={busy !== undefined}
+                          onClick={() =>
+                            void decide(transaction.id, () =>
+                              onTransferToAccount({
+                                transactionId: transaction.id,
+                                accountId: counterpartId,
+                              }),
+                            )
+                          }
+                        >
+                          {m.review_transfer_confirm()}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={busy !== undefined}
+                          onClick={() =>
+                            void decide(transaction.id, () =>
+                              onDismissSuggestion({ transactionId: transaction.id }),
+                            )
+                          }
+                        >
+                          {m.review_transfer_reject()}
+                        </Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
           {uncategorised.length > 0 && (
             <UncategorisedLines
               lines={uncategorised.map((item) => item.transaction)}
               accounts={accounts}
               categories={categories}
+              onTransferToAccount={(transactionId, accountId) =>
+                decide(transactionId, () => onTransferToAccount({ transactionId, accountId }))
+              }
+              onOpenAccount={onOpenAccount}
               onCategorise={async (transactionIds, categoryId) => {
                 const outcome = await onCategorise(transactionIds, categoryId)
                 setRuleOffer(outcome.ok ? outcome.value : null)

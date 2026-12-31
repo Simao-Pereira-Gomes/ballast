@@ -428,5 +428,13 @@
   "reports_expenses": "Despesa",
   "reports_net_savings": "Poupança líquida",
   "reports_savings_rate": "Taxa de poupança",
-  "reports_unreviewed": "Movimentos por rever: {count}"
+  "reports_unreviewed": "Movimentos por rever: {count}",
+  "review_known_transfers_title": "Transferências internas como as que indicou",
+  "review_known_transfers_intro": "Indicou que uma linha como cada uma destas era uma transferência interna. Ao confirmar, o outro lado é acrescentado nessa Conta.",
+  "review_to_account": "Transferência interna para outra Conta",
+  "transfer_account_title": "Transferência interna para outra Conta",
+  "transfer_account_description": "Escolha a Conta do outro lado de “{description}”, {amount}. O Ballast acrescenta lá o movimento oposto e liga os dois como transferência interna.",
+  "transfer_account_field": "Outra Conta",
+  "transfer_account_choose": "Escolha uma Conta",
+  "transfer_account_new": "Abrir uma conta nova"
 }

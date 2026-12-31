@@ -2,6 +2,8 @@ import { directionOf, normaliseDescription } from "@ballast/core"
 import type { Category, CategoryId, Transaction } from "@ballast/core"
 import { useState } from "react"
 import type { RefObject } from "react"
+import { AccountDialog } from "@/components/accounts/account-dialog.tsx"
+import type { AccountFormDetails, AccountOutcome } from "@/components/accounts/account-dialog.tsx"
 import { CategoryPicker } from "@/components/transactions/category-picker.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Input } from "@/components/ui/input.tsx"
@@ -9,11 +11,13 @@ import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { fold } from "@/ui/filter-categories.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
+import { TransferAccountDialog } from "./transfer-account-dialog.tsx"
 
 /**
  * The uncategorised lines, newest first. Lines are picked one by one, by
  * "similar" (the same normalised description) or all those the filter shows,
- * and take one Category together. Only shown lines are ever acted on.
+ * and take one Category together. Only shown lines are ever acted on. A single
+ * line can instead be marked as a Transfer to another Account.
  */
 export function UncategorisedLines({
   lines,
@@ -21,6 +25,8 @@ export function UncategorisedLines({
   categories,
   onCategorise,
   onSelect,
+  onTransferToAccount,
+  onOpenAccount,
   focusAfter,
 }: Readonly<{
   lines: readonly Transaction[]
@@ -32,6 +38,10 @@ export function UncategorisedLines({
   ) => Promise<{ readonly ok: boolean }>
   /** Called when the Owner picks or unpicks lines. */
   onSelect: () => void
+  onTransferToAccount: (transactionId: string, accountId: string) => Promise<unknown>
+  onOpenAccount: (
+    details: AccountFormDetails,
+  ) => Promise<AccountOutcome & { readonly value?: { readonly id: string } }>
   /** Takes focus after the picker closes, as the button that opened it may be gone. */
   focusAfter: RefObject<HTMLElement | null>
 }>) {
@@ -40,6 +50,10 @@ export function UncategorisedLines({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [subject, setSubject] = useState<Transaction>()
   const [notSaved, setNotSaved] = useState(false)
+
+  const [transferring, setTransferring] = useState<Transaction>()
+  const [transferStep, setTransferStep] = useState<"choose" | "open_account">()
+  const [counterpartId, setCounterpartId] = useState("")
 
   const wanted = fold(query.trim())
   const shown = lines.filter((line) => fold(line.description).includes(wanted))
@@ -140,17 +154,30 @@ export function UncategorisedLines({
                     {formatMoney(line.amount)}
                   </span>
                 </label>
-                {group.length > 1 && (
+                <div className="mt-1 ml-9 flex flex-wrap gap-2">
+                  {group.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      className="h-8 rounded-full px-3 text-xs"
+                      onClick={() => {
+                        select(group)
+                      }}
+                    >
+                      {m.review_select_similar({ count: group.length })}
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
-                    className="mt-1 ml-9 h-8 rounded-full px-3 text-xs"
+                    className="h-8 rounded-full px-3 text-xs"
                     onClick={() => {
-                      select(group)
+                      setTransferring(line)
+                      setCounterpartId("")
+                      setTransferStep("choose")
                     }}
                   >
-                    {m.review_select_similar({ count: group.length })}
+                    {m.review_to_account()}
                   </Button>
-                )}
+                </div>
               </li>
             )
           })}
@@ -176,6 +203,40 @@ export function UncategorisedLines({
           </Button>
         </div>
       )}
+
+      <TransferAccountDialog
+        line={transferring}
+        accounts={accounts}
+        chosen={counterpartId}
+        open={transferStep === "choose"}
+        onOpenChange={(open) => {
+          if (!open) setTransferStep(undefined)
+        }}
+        onChoose={setCounterpartId}
+        onSubmit={(line, accountId) => onTransferToAccount(line.id, accountId)}
+        onNewAccount={() => {
+          setTransferStep("open_account")
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          // Not when the new-Account dialog is taking over.
+          if (transferStep === undefined) focusAfter.current?.focus()
+        }}
+      />
+
+      <AccountDialog
+        open={transferStep === "open_account"}
+        mode={{ kind: "open" }}
+        // Closing it, saved or not, goes back to choosing.
+        onOpenChange={(open) => {
+          if (!open) setTransferStep("choose")
+        }}
+        onSubmit={async (details) => {
+          const outcome = await onOpenAccount(details)
+          if (outcome.ok && outcome.value) setCounterpartId(outcome.value.id)
+          return outcome
+        }}
+      />
 
       <CategoryPicker
         open={pickerOpen}

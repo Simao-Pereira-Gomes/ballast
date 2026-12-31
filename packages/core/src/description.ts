@@ -56,14 +56,22 @@ const leadingReference = /^(?:[\d*#./-]{4,} )+/
 const trailingNumbers = /(?: [\d*#.,:/–-]+)+$/
 
 /**
+ * A description in normalised form without the reference numbers at the end,
+ * so it is shared by the next such line. One with nothing else keeps them.
+ */
+export const descriptionWithoutReferences = (description: string): string => {
+  const full = normaliseDescription(description)
+  const stripped = full.replace(trailingNumbers, "")
+  return /\p{L}/u.test(stripped) ? stripped : full
+}
+
+/**
  * The part of a description that says who it was, in normalised form: without
  * the bank's opening words and the numbers at the end, so it is shared by the
  * next such line. A description with nothing else keeps them.
  */
 export const descriptionPattern = (description: string): string => {
-  const full = normaliseDescription(description)
-  const stripped = full.replace(trailingNumbers, "")
-  const trimmed = /\p{L}/u.test(stripped) ? stripped : full
+  const trimmed = descriptionWithoutReferences(description)
   const name = trimmed.replace(bankPrefix, "").replace(leadingReference, "")
   return name === "" ? trimmed : name
 }

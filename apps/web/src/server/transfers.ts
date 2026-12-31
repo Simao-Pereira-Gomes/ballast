@@ -5,6 +5,7 @@ import {
   canTransfer,
   directionOf,
   decodeTransferWindowDays,
+  rememberTransfer,
   suggestTransfers,
   withoutTransfers,
 } from "@ballast/core"
@@ -15,7 +16,7 @@ import { accountsOfCurrentOwner } from "./accounts.ts"
 import { listMatchSuggestions } from "./matches.ts"
 import { CurrentOwner } from "./owners.ts"
 import { columns, decodeRows } from "./transactions.ts"
-import { listRejectedTransfers, listTransfers } from "./transfer-links.ts"
+import { forgetRememberedTransfer, listRejectedTransfers, listTransfers } from "./transfer-links.ts"
 
 export { listTransfers } from "./transfer-links.ts"
 
@@ -203,21 +204,41 @@ export const linkTransfer = (ownerId: OwnerId, firstId: string, secondId: string
  */
 export const unlinkTransfer = (ownerId: OwnerId, transactionId: string) =>
   Effect.gen(function* () {
-    const id = Schema.decodeUnknownOption(TransactionId)(transactionId)
-    if (Option.isNone(id)) return yield* new TransferNotFound()
+    const id = yield* Effect.fromOption(
+      Schema.decodeUnknownOption(TransactionId)(transactionId),
+    ).pipe(Effect.mapError(() => new TransferNotFound()))
     const sql = yield* SqlClient
-    const undone = yield* sql`
-      WITH undone AS (
-        DELETE FROM transfer
-        WHERE owner_id = ${ownerId} AND ${id.value} IN (outflow_id, inflow_id)
-        RETURNING owner_id, outflow_id, inflow_id
+    yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const undone = yield* sql<{ outflowId: string; inflowId: string }>`
+            WITH undone AS (
+              DELETE FROM transfer
+              WHERE owner_id = ${ownerId} AND ${id} IN (outflow_id, inflow_id)
+              RETURNING owner_id, outflow_id, inflow_id
+            )
+            INSERT INTO rejected_transfer (owner_id, outflow_id, inflow_id)
+            SELECT owner_id, outflow_id, inflow_id FROM undone
+            ON CONFLICT (outflow_id, inflow_id) DO UPDATE SET created_at = now()
+            RETURNING outflow_id AS "outflowId", inflow_id AS "inflowId"
+          `
+          const pair = undone[0] ?? (yield* new TransferNotFound())
+          // What was said of lines like either side no longer holds.
+          const legs = yield* decodeRows(
+            yield* sql`
+              SELECT ${sql.literal(columns)} FROM transaction
+              WHERE owner_id = ${ownerId} AND id IN (${pair.outflowId}, ${pair.inflowId})
+            `,
+          )
+          for (const leg of legs) {
+            const other = legs.find((t) => t.id !== leg.id)
+            if (other !== undefined) {
+              yield* forgetRememberedTransfer(ownerId, rememberTransfer(leg, other.accountId))
+            }
+          }
+        }),
       )
-      INSERT INTO rejected_transfer (owner_id, outflow_id, inflow_id)
-      SELECT owner_id, outflow_id, inflow_id FROM undone
-      ON CONFLICT (outflow_id, inflow_id) DO UPDATE SET created_at = now()
-      RETURNING outflow_id
-    `.pipe(Effect.orDie)
-    return yield* undone.length === 0 ? Effect.fail(new TransferNotFound()) : Effect.void
+      .pipe(Effect.catchTag("SqlError", Effect.die))
   })
 
 /** What one line of an Account's ledger shows about Transfers. */
