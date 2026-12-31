@@ -73,6 +73,22 @@ test("the Owner defines Rules that categorise an Import, then deletes one", asyn
     .click()
   await expect(groceries).toContainText("Food › Groceries")
   await expect(groceries).toContainText("Deleted Rule")
+
+  // Re-applying gives the deleted Rule's line to the Rule that matches it now.
+  await page.goto("/settings/rules")
+  await page.getByRole("button", { name: "Apply to past Transactions" }).click()
+  const reapply = page.getByRole("dialog", { name: "Apply Rules to past Transactions" })
+  await expect(reapply).toContainText(/Transactions that will change: [1-9]/)
+  await reapply.getByRole("button", { name: "Apply" }).click()
+  await expect(reapply).toContainText(/Transactions changed: [1-9]/)
+  await reapply.getByRole("button", { name: "Close" }).click()
+
+  await page.goto("/")
+  await page
+    .getByRole("region", { name: "Your Accounts" })
+    .getByRole("link", { name: /Rules Account/ })
+    .click()
+  await expect(groceries).toContainText("Rule: contains “compra”")
 })
 
 test.describe("in a pt-PT browser", () => {
@@ -90,6 +106,10 @@ test.describe("in a pt-PT browser", () => {
     await dialog.getByRole("button", { name: "Guardar" }).click()
     await expect(dialog).toBeHidden()
     await expect(page.getByText("A descrição contém «padaria»")).toBeVisible()
+
+    await page.getByRole("button", { name: "Aplicar a Movimentos anteriores" }).click()
+    const reapply = page.getByRole("dialog", { name: "Aplicar Regras a Movimentos anteriores" })
+    await expect(reapply).toContainText(/Nada iria mudar|Movimentos que vão mudar: [1-9]/)
   })
 })
 

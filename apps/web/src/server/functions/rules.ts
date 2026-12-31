@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start"
 import { Schema } from "effect"
 import {
+  previewReapplicationForCurrentOwner,
+  reapplyRulesForCurrentOwner,
+} from "../reapplication.ts"
+import {
   acceptRuleForCurrentOwner,
   createRuleForCurrentOwner,
   deleteRuleForCurrentOwner,
@@ -19,6 +23,14 @@ const RuleRef = Schema.Struct({ ruleId: Schema.String })
 
 export const getRulesPage = createServerFn({ method: "GET" }).handler(() =>
   runQuery(rulesPageOfCurrentOwner),
+)
+
+export const previewRuleReapplication = createServerFn({ method: "GET" }).handler(() =>
+  runQuery(previewReapplicationForCurrentOwner),
+)
+
+export const applyRulesToPast = createServerFn({ method: "POST" }).handler(() =>
+  runQuery(reapplyRulesForCurrentOwner),
 )
 
 export const addRule = createServerFn({ method: "POST" })

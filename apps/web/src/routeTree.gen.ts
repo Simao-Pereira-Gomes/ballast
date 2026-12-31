@@ -11,9 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InvestmentsRouteImport } from './routes/investments'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts.$accountId'
+import { Route as SettingsCategoriesRouteImport } from './routes/settings_.categories'
 import { Route as SettingsRulesRouteImport } from './routes/settings_.rules'
 
 const IndexRoute = IndexRouteImport.update({
@@ -24,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const InvestmentsRoute = InvestmentsRouteImport.update({
   id: '/investments',
   path: '/investments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewRoute = ReviewRouteImport.update({
@@ -41,6 +48,11 @@ const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
   path: '/accounts/$accountId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsCategoriesRoute = SettingsCategoriesRouteImport.update({
+  id: '/settings_/categories',
+  path: '/settings/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRulesRoute = SettingsRulesRouteImport.update({
   id: '/settings_/rules',
   path: '/settings/rules',
@@ -50,26 +62,32 @@ const SettingsRulesRoute = SettingsRulesRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/investments': typeof InvestmentsRoute
+  '/reports': typeof ReportsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/settings/categories': typeof SettingsCategoriesRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/investments': typeof InvestmentsRoute
+  '/reports': typeof ReportsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/settings/categories': typeof SettingsCategoriesRoute
   '/settings/rules': typeof SettingsRulesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/investments': typeof InvestmentsRoute
+  '/reports': typeof ReportsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/settings_/categories': typeof SettingsCategoriesRoute
   '/settings_/rules': typeof SettingsRulesRoute
 }
 export interface FileRouteTypes {
@@ -77,34 +95,42 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/investments'
+    | '/reports'
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/settings/categories'
     | '/settings/rules'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/investments'
+    | '/reports'
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/settings/categories'
     | '/settings/rules'
   id:
     | '__root__'
     | '/'
     | '/investments'
+    | '/reports'
     | '/review'
     | '/settings'
     | '/accounts/$accountId'
+    | '/settings_/categories'
     | '/settings_/rules'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   InvestmentsRoute: typeof InvestmentsRoute
+  ReportsRoute: typeof ReportsRoute
   ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   AccountsAccountIdRoute: typeof AccountsAccountIdRoute
+  SettingsCategoriesRoute: typeof SettingsCategoriesRoute
   SettingsRulesRoute: typeof SettingsRulesRoute
 }
 
@@ -122,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/investments'
       fullPath: '/investments'
       preLoaderRoute: typeof InvestmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/review': {
@@ -145,6 +178,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsAccountIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/categories': {
+      id: '/settings_/categories'
+      path: '/settings/categories'
+      fullPath: '/settings/categories'
+      preLoaderRoute: typeof SettingsCategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/rules': {
       id: '/settings_/rules'
       path: '/settings/rules'
@@ -158,9 +198,11 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   InvestmentsRoute: InvestmentsRoute,
+  ReportsRoute: ReportsRoute,
   ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   AccountsAccountIdRoute: AccountsAccountIdRoute,
+  SettingsCategoriesRoute: SettingsCategoriesRoute,
   SettingsRulesRoute: SettingsRulesRoute,
 }
 export const routeTree = rootRouteImport

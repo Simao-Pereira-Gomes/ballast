@@ -4,6 +4,7 @@ import type { Category } from "./category.ts"
 import { descriptionPattern, normaliseDescription } from "./description.ts"
 import type * as Money from "./money.ts"
 import type { OwnerId } from "./owner.ts"
+import type { Transaction, TransactionId } from "./transaction.ts"
 
 export const RuleId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("RuleId"))
 export type RuleId = typeof RuleId.Type
@@ -55,6 +56,36 @@ export const classify = (
     ? { categoryId: null, categoryReason: { source: "none" } }
     : { categoryId: winner.categoryId, categoryReason: { source: "rule", ruleId: winner.id } }
 }
+
+/** The new Category of one past Transaction, and why. */
+export interface Reclassification extends Classification {
+  readonly transactionId: TransactionId
+}
+
+/**
+ * What re-applying the Rules to past Transactions changes. Only imported lines
+ * take part, as on Import, and never one the Owner categorised (or cleared) by
+ * hand. A Rule-categorised line no Rule matches any more loses its Category.
+ */
+export const reclassify = (
+  transactions: readonly Pick<
+    Transaction,
+    "id" | "description" | "amount" | "source" | "categoryId" | "categoryReason"
+  >[],
+  rules: readonly CategorisationRule[],
+  categories: readonly Category[],
+): readonly Reclassification[] =>
+  transactions.flatMap((transaction) => {
+    const { categoryReason: before } = transaction
+    if (transaction.source !== "import" || before.source === "manual") return []
+    const after = classify(transaction, rules, categories)
+    const reason = after.categoryReason
+    const unchanged =
+      after.categoryId === transaction.categoryId &&
+      reason.source === before.source &&
+      (reason.source !== "rule" || before.source !== "rule" || reason.ruleId === before.ruleId)
+    return unchanged ? [] : [{ transactionId: transaction.id, ...after }]
+  })
 
 /** What the Owner enters for a Rule, once checked. */
 export interface RuleDetails {

@@ -1,5 +1,6 @@
 import type { Category, CategoryId } from "./category.ts"
 import * as Money from "./money.ts"
+import * as Share from "./share.ts"
 import { directionOf } from "./transaction.ts"
 import type { Transaction } from "./transaction.ts"
 
@@ -22,6 +23,10 @@ export interface MonthTotals {
   readonly expenses: Money.Money
   /** The Expenses of the Transactions directly in each Category; subcategories are not added up. */
   readonly expensesByCategory: readonly CategoryTotal[]
+  /** Revenue minus Expenses. */
+  readonly netSavings: Money.Money
+  /** Net Savings as a share of Revenue; `null` when there is no Revenue. */
+  readonly savingsRate: Share.Share | null
 }
 
 /** One month's running totals. */
@@ -67,10 +72,16 @@ export const monthlyTotals = (
 
   return [...months]
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([key, { revenue, expenses }]) => ({
-      month: Temporal.PlainYearMonth.from(key),
-      revenue,
-      expenses: sum(expenses.values()),
-      expensesByCategory: [...expenses].map(([categoryId, total]) => ({ categoryId, total })),
-    }))
+    .map(([key, { revenue, expenses }]) => {
+      const spent = sum(expenses.values())
+      const netSavings = Money.subtract(revenue, spent)
+      return {
+        month: Temporal.PlainYearMonth.from(key),
+        revenue,
+        expenses: spent,
+        expensesByCategory: [...expenses].map(([categoryId, total]) => ({ categoryId, total })),
+        netSavings,
+        savingsRate: revenue.cents === 0n ? null : Share.of(netSavings.cents, revenue.cents),
+      }
+    })
 }
