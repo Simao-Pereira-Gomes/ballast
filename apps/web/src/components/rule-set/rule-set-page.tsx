@@ -94,6 +94,8 @@ function FieldControl({
           min={field.min}
           max={field.max}
           signed={field.min < 0}
+          // The months the profile adds read better as lists than as blocks.
+          compact={/^(employment|dependent|income)Months\./.test(field.name)}
           problem={message}
         />
       </div>
