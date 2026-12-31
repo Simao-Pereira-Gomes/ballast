@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { normaliseDescription } from "../src/index.ts"
+import { descriptionPattern, normaliseDescription } from "../src/index.ts"
 
 describe("normaliseDescription", () => {
   it("folds case so a rule matches however the bank capitalised it", () => {
@@ -46,5 +46,43 @@ describe("normaliseDescription", () => {
     "Referência SEPA 1234567890123456",
   ])("leaves shorter references and codes in %j alone", (description) => {
     expect(normaliseDescription(description)).toBe(description.toLowerCase())
+  })
+})
+
+describe("descriptionPattern", () => {
+  it.each([
+    ["Compra Supermercado Exemplo", "supermercado exemplo"],
+    ["COMPRA 1234 CONTINENTE MAIA", "continente maia"],
+    ["Compra ****1234 Padaria  Central", "padaria central"],
+    ["Trf. MB WAY para Rui Exemplo Costa", "rui exemplo costa"],
+    ["Trf. MB WAY de Ana Teste Lopes", "ana teste lopes"],
+    ["Transferência para Conta Poupança", "conta poupança"],
+    ["Débito Directo Seguro Exemplo", "seguro exemplo"],
+  ])("leaves the bank's opening words out of %j", (description, pattern) => {
+    expect(descriptionPattern(description)).toBe(pattern)
+  })
+
+  it.each([
+    ["Depósito de Cheque 00012345", "depósito de cheque"],
+    ["Compra Loja Exemplo 12/09 4567", "loja exemplo"],
+    ["Ginásio Exemplo - 0042", "ginásio exemplo"],
+  ])("leaves the trailing numbers out of %j", (description, pattern) => {
+    expect(descriptionPattern(description)).toBe(pattern)
+  })
+
+  it.each([
+    ["Compra Gasolineira A12b345c6", "gasolineira a12b345c6"],
+    ["Compra 7 Eleven", "7 eleven"],
+    ["Comprainha do Bairro", "comprainha do bairro"],
+  ])("keeps the rest of %j", (description, pattern) => {
+    expect(descriptionPattern(description)).toBe(pattern)
+  })
+
+  it.each([
+    ["Pagamento de Serviços 21", "pagamento de serviços"],
+    ["Compra", "compra"],
+    ["123 456", "123 456"],
+  ])("never leaves %j with nothing to look for", (description, pattern) => {
+    expect(descriptionPattern(description)).toBe(pattern)
   })
 })

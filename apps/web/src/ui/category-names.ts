@@ -1,4 +1,4 @@
-import type { Category, CategoryId, StarterCategoryKey } from "@ballast/core"
+import type { Category, CategoryId, CategoryKind, StarterCategoryKey } from "@ballast/core"
 import { m } from "@/paraglide/messages.js"
 
 const starterNames: Record<StarterCategoryKey, () => string> = {
@@ -56,4 +56,10 @@ export const categoryPath = (categories: readonly Category[], id: CategoryId): s
   return category.parentId === null
     ? categoryName(category)
     : `${categoryPath(categories, category.parentId)} › ${categoryName(category)}`
+}
+
+/** The heading over each kind's Categories. */
+export const kindHeading: Record<CategoryKind, () => string> = {
+  expense: m.category_expenses,
+  revenue: m.category_revenue,
 }

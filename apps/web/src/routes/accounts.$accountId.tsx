@@ -2,15 +2,18 @@ import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start"
 import { AccountLedgerPage } from "../components/transactions/account-ledger-page.tsx"
 import { archiveAccount, changeAccount, unarchiveAccount } from "../server/functions/accounts.ts"
-import { setCategory } from "../server/functions/categories.ts"
+import { setCategory, setEssential } from "../server/functions/categories.ts"
+import { acceptProposedRule } from "../server/functions/rules.ts"
 import { addHolding, changeHolding, removeHolding } from "../server/functions/holdings.ts"
 import { importStatement, undoImport } from "../server/functions/imports.ts"
+import { linkTransfer, unlinkTransfer } from "../server/functions/transfers.ts"
 import {
   addTransaction,
   deleteTransaction,
   editTransaction,
   getAccountLedger,
 } from "../server/functions/transactions.ts"
+import { useRefreshAfter } from "../ui/use-refresh-after.ts"
 
 export const Route = createFileRoute("/accounts/$accountId")({
   loader: ({ params }) => getAccountLedger({ data: { accountId: params.accountId } }),
@@ -18,13 +21,15 @@ export const Route = createFileRoute("/accounts/$accountId")({
 })
 
 function AccountLedgerRoute() {
-  const { account, transactions, categories, holdings, imports, discrepancies } =
+  const { account, transactions, categories, rules, holdings, imports, discrepancies, transfers } =
     Route.useLoaderData()
   const router = useRouter()
   const add = useServerFn(addTransaction)
   const edit = useServerFn(editTransaction)
   const remove = useServerFn(deleteTransaction)
   const categoriseFn = useServerFn(setCategory)
+  const setEssentialFn = useServerFn(setEssential)
+  const acceptRule = useServerFn(acceptProposedRule)
   const importFile = useServerFn(importStatement)
   const undo = useServerFn(undoImport)
   const change = useServerFn(changeAccount)
@@ -33,22 +38,27 @@ function AccountLedgerRoute() {
   const addHoldingFn = useServerFn(addHolding)
   const changeHoldingFn = useServerFn(changeHolding)
   const removeHoldingFn = useServerFn(removeHolding)
+  const link = useServerFn(linkTransfer)
+  const unlink = useServerFn(unlinkTransfer)
 
-  const refreshAfter = async <R extends { readonly ok: boolean; readonly reason?: string }>(
-    result: R,
-  ): Promise<R> => {
-    if (result.ok || result.reason === "gone") await router.invalidate()
-    return result
-  }
+  const refreshAfter = useRefreshAfter()
 
   return (
     <AccountLedgerPage
       account={account}
       transactions={transactions}
       categories={categories}
+      rules={rules}
       holdings={holdings}
       imports={imports}
       discrepancies={discrepancies}
+      transfers={transfers}
+      onLinkTransfer={async (transaction, otherId) =>
+        refreshAfter(await link({ data: { transactionId: transaction.id, otherId } }))
+      }
+      onUnlinkTransfer={async (transaction) =>
+        refreshAfter(await unlink({ data: { transactionId: transaction.id } }))
+      }
       onAdd={async (details) =>
         refreshAfter(await add({ data: { accountId: account.id, ...details } }))
       }
@@ -63,6 +73,10 @@ function AccountLedgerRoute() {
           await categoriseFn({ data: { transactionId: transaction.id, categoryId } }),
         )
       }}
+      onAcceptRule={async (details) => refreshAfter(await acceptRule({ data: details }))}
+      onSetEssential={async (transaction, essential) =>
+        refreshAfter(await setEssentialFn({ data: { transactionId: transaction.id, essential } }))
+      }
       onImport={async (file) => {
         const data = new FormData()
         data.set("accountId", account.id)

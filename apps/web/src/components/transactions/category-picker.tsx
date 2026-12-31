@@ -1,7 +1,9 @@
-import { fitsDirection } from "@ballast/core"
-import type { Category, CategoryId, CategoryKind, Transaction } from "@ballast/core"
-import { Check, Search } from "lucide-react"
+import { fitsDirection, takesEssentialOverride } from "@ballast/core"
+import type { Category, CategoryId, Transaction } from "@ballast/core"
+import { Check } from "lucide-react"
 import { useState } from "react"
+import { SegmentedChoice } from "@/components/settings/segmented-choice.tsx"
+import { SearchField } from "@/components/shell/search-field.tsx"
 import { sheetContentClassName, sheetHandleClassName } from "@/components/shell/sheet.ts"
 import { Button } from "@/components/ui/button.tsx"
 import {
@@ -11,37 +13,44 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
-import { Input } from "@/components/ui/input.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { categoryIcon } from "@/ui/category-icons.ts"
-import { categoryName, categoryPath } from "@/ui/category-names.ts"
+import { categoryName, categoryPath, kindHeading } from "@/ui/category-names.ts"
 import { filterCategories } from "@/ui/filter-categories.ts"
 import { formatMoney } from "@/ui/format.ts"
 
-const kindHeading: Record<CategoryKind, () => string> = {
-  expense: m.category_expenses,
-  revenue: m.category_revenue,
-}
+/** What a Category is being chosen for: one Transaction, or several lines at once. */
+type CategorySubject = Pick<Transaction, "amount" | "description" | "categoryId"> &
+  Partial<Pick<Transaction, "essentialOverride">>
 
 /**
  * Chooses or clears one Transaction's Category, offering only the kinds its
  * direction fits: Revenue first for money in, then Expense for a Refund.
  */
-export function CategoryPicker({
+export function CategoryPicker<T extends CategorySubject>({
   transaction,
+  summary,
   categories,
   open,
   onOpenChange,
   onChoose,
+  onSetEssential,
   onCloseAutoFocus,
 }: Readonly<{
   /** Kept while the dialog closes, so its content doesn't change mid-animation. */
-  transaction: Transaction | undefined
+  transaction: T | undefined
+  /** Says what is being categorised, in place of the one Transaction's description and amount. */
+  summary?: string
   categories: readonly Category[]
   open: boolean
   onOpenChange: (open: boolean) => void
-  onChoose: (transaction: Transaction, categoryId: CategoryId | null) => Promise<unknown>
+  onChoose: (transaction: T, categoryId: CategoryId | null) => Promise<unknown>
+  /**
+   * Offers the Essential override for one Transaction. Leaves the picker open
+   * when it works, showing the new value.
+   */
+  onSetEssential?: (transaction: T, essential: boolean | null) => Promise<{ readonly ok: boolean }>
   onCloseAutoFocus: (event: Event) => void
 }>) {
   if (transaction === undefined) return null
@@ -66,8 +75,12 @@ export function CategoryPicker({
         <DialogHeader className="text-left">
           <DialogTitle className="text-2xl font-bold">{m.category_picker_title()}</DialogTitle>
           <DialogDescription>
-            {m.category_picker_description({ description: transaction.description })}{" "}
-            <span className="tabular-nums">{formatMoney(transaction.amount)}</span>
+            {summary ?? (
+              <>
+                {m.category_picker_description({ description: transaction.description })}{" "}
+                <span className="tabular-nums">{formatMoney(transaction.amount)}</span>
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while the dialog is open, so each opening starts unfiltered. */}
@@ -78,6 +91,13 @@ export function CategoryPicker({
             await onChoose(transaction, categoryId)
             onOpenChange(false)
           }}
+          onSetEssential={
+            onSetEssential &&
+            (async (essential) => {
+              const outcome = await onSetEssential(transaction, essential)
+              if (!outcome.ok) onOpenChange(false)
+            })
+          }
         />
       </DialogContent>
     </Dialog>
@@ -88,22 +108,27 @@ function CategoryChoices({
   transaction,
   categories,
   onChoose,
+  onSetEssential,
 }: Readonly<{
-  transaction: Transaction
+  transaction: CategorySubject
   categories: readonly Category[]
   onChoose: (categoryId: CategoryId | null) => Promise<void>
+  onSetEssential: ((essential: boolean | null) => Promise<void>) | undefined
 }>) {
   const [query, setQuery] = useState("")
   const [saving, setSaving] = useState(false)
 
-  const choose = async (categoryId: CategoryId | null) => {
+  const save = async (action: () => Promise<void>) => {
     setSaving(true)
     try {
-      await onChoose(categoryId)
+      await action()
     } finally {
       setSaving(false)
     }
   }
+  const choose = (categoryId: CategoryId | null) => save(() => onChoose(categoryId))
+
+  const current = categories.find((category) => category.id === transaction.categoryId)
 
   const fitting = categories.filter((category) => fitsDirection(category.kind, transaction.amount))
   const shown = filterCategories(fitting, query)
@@ -127,23 +152,7 @@ function CategoryChoices({
 
   return (
     <>
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-          }}
-          autoComplete="off"
-          aria-label={m.category_filter()}
-          placeholder={m.category_filter()}
-          className="h-12 rounded-2xl bg-secondary pl-11 text-base md:text-base dark:bg-secondary"
-        />
-      </div>
+      <SearchField label={m.category_filter()} value={query} onChange={setQuery} />
 
       <fieldset
         aria-label={m.category_list()}
@@ -225,6 +234,25 @@ function CategoryChoices({
         ))}
       </fieldset>
 
+      {onSetEssential && takesEssentialOverride(transaction.amount, current?.kind ?? null) && (
+        <div className="border-t border-border pt-3">
+          <SegmentedChoice
+            legend={m.essential_override_legend()}
+            description={essentialDefaultDescription(current?.essential ?? null)}
+            choices={[
+              { value: "default", label: m.essential_override_default() },
+              { value: "essential", label: m.category_essential() },
+              { value: "not_essential", label: m.category_not_essential() },
+            ]}
+            value={essentialChoice(transaction.essentialOverride ?? null)}
+            onChoose={(choice) => {
+              if (saving) return
+              void save(() => onSetEssential(choice === "default" ? null : choice === "essential"))
+            }}
+          />
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <EssentialDot />
@@ -244,6 +272,16 @@ function CategoryChoices({
       </div>
     </>
   )
+}
+
+const essentialChoice = (override: boolean | null) => {
+  if (override === null) return "default"
+  return override ? "essential" : "not_essential"
+}
+
+const essentialDefaultDescription = (essential: boolean | null): string => {
+  if (essential === null) return m.essential_override_no_default()
+  return essential ? m.essential_override_by_default() : m.essential_override_not_by_default()
 }
 
 /** Marks an Essential Expense Category; the footer says what the dot means. */

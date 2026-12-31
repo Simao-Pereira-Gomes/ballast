@@ -5,6 +5,7 @@ import {
   InvalidImport,
   Money,
   OwnerId,
+  classify,
   fingerprintLines,
   separateNewLines,
   maxImportMegabytes,
@@ -15,10 +16,14 @@ import type { Import, ImportProblem } from "@ballast/core"
 import { Array as Arr, Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { getAccount } from "./accounts.ts"
+import { listCategories } from "./categories.ts"
 import { recordCheckpoint } from "./checkpoints.ts"
 import { restoreMergedManualEntries } from "./match-snapshots.ts"
 import { CurrentOwner } from "./owners.ts"
+import { listRules } from "./rules.ts"
 import { decodeSpreadsheet } from "./spreadsheet.ts"
+import { storedRuleId, storedSource } from "./transactions.ts"
+import { removeLeftoverTransferLines } from "./transfer-links.ts"
 
 /** A bank export as uploaded: its file name and contents. */
 export interface ImportFile {
@@ -128,19 +133,31 @@ export const importStatement = (ownerId: OwnerId, accountId: string, file: Impor
                   RETURNING id
                 `
                 if (row === undefined) return yield* Effect.die("INSERT … RETURNING gave no row")
+                // Locked, so no Rule is deleted between classifying and inserting.
+                yield* sql`
+                  SELECT id FROM categorisation_rule WHERE owner_id = ${ownerId} FOR SHARE
+                `
+                const rules = yield* listRules(ownerId)
+                const categories = yield* listCategories(ownerId)
                 yield* sql`
                   INSERT INTO transaction ${sql.insert(
-                    Arr.map(newLines, ({ line, fingerprint }) => ({
-                      owner_id: ownerId,
-                      account_id: account.id,
-                      date: line.date.toString(),
-                      amount_cents: line.amount.cents.toString(),
-                      description: line.description,
-                      description_key: line.descriptionKey,
-                      source: "import",
-                      import_id: row.id,
-                      fingerprint,
-                    })),
+                    Arr.map(newLines, ({ line, fingerprint }) => {
+                      const { categoryId, categoryReason } = classify(line, rules, categories)
+                      return {
+                        owner_id: ownerId,
+                        account_id: account.id,
+                        date: line.date.toString(),
+                        amount_cents: line.amount.cents.toString(),
+                        description: line.description,
+                        description_key: line.descriptionKey,
+                        source: "import",
+                        import_id: row.id,
+                        fingerprint,
+                        category_id: categoryId,
+                        category_source: storedSource(categoryReason),
+                        category_rule_id: storedRuleId(categoryReason),
+                      }
+                    }),
                   )}
                 `
                 return yield* Schema.decodeUnknownEffect(ImportId)(row.id)
@@ -217,6 +234,7 @@ export const undoImport = (ownerId: OwnerId, importId: string) =>
           // Manual entries merged into this Import's lines come back as the Owner typed them.
           yield* restoreMergedManualEntries(ownerId, id)
           yield* sql`DELETE FROM transaction WHERE owner_id = ${ownerId} AND import_id = ${id}`
+          yield* removeLeftoverTransferLines(ownerId)
           return yield* sql`DELETE FROM import WHERE owner_id = ${ownerId} AND id = ${id} RETURNING id`
         }),
       )

@@ -13,12 +13,12 @@ test("at phone width the tab bar, floating button and sheet are usable", async (
   const tabs = page.getByRole("navigation", { name: "Sections" })
   await expect(tabs.getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page")
   await Promise.all(
-    ["Activity", "Review", "Forecast", "Allocation"].map((label) =>
+    ["Reports", "Review", "Forecast", "Allocation"].map((label) =>
       expect(tabs.getByText(label, { exact: true })).toBeVisible(),
     ),
   )
-  // Accounts and the Review Queue are built; the rest are greyed.
-  await expect(tabs.getByRole("link")).toHaveCount(2)
+  // Accounts, Reports and the Review Queue are built; the rest are greyed.
+  await expect(tabs.getByRole("link")).toHaveCount(3)
 
   const openButton = page.getByRole("button", { name: "Open Account" })
   await openButton.click()

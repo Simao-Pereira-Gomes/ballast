@@ -31,6 +31,8 @@ const manual = (n: number, date: string, cents: bigint, accountId = checking): T
   importId: null,
   notes: null,
   categoryId: null,
+  essentialOverride: null,
+  categoryReason: { source: "none" },
 })
 
 const imported = (n: number, date: string, cents: bigint, accountId = checking): Transaction => ({
@@ -122,6 +124,8 @@ describe("mergeMatch", () => {
       description: "coffee",
       notes: null,
       categoryId: null,
+      essentialOverride: null,
+      categoryReason: { source: "none" },
     })
   })
 
@@ -133,6 +137,50 @@ describe("mergeMatch", () => {
 
     expect(mergeMatch({ ...m, categoryId: groceries }, i).merged.categoryId).toBe(groceries)
     expect(mergeMatch(m, i).merged.categoryId).toBe(restaurants)
+  })
+
+  it("keeps the manual entry's Essential override, false included", () => {
+    const m = manual(1, "2026-09-10", -1250n)
+    const i = { ...imported(2, "2026-09-10", -1250n), essentialOverride: true }
+
+    expect(mergeMatch({ ...m, essentialOverride: false }, i).merged.essentialOverride).toBe(false)
+    expect(mergeMatch(m, i).merged.essentialOverride).toBe(true)
+  })
+
+  it("keeps the reason along with whichever Category survives", () => {
+    const groceries = Schema.decodeSync(CategoryId)("00000000-0000-4000-8000-0000000000c1")
+    const byRule = { source: "rule", ruleId: null } as const
+    const m = manual(1, "2026-09-10", -1250n)
+    const i = {
+      ...imported(2, "2026-09-10", -1250n),
+      categoryId: groceries,
+      categoryReason: byRule,
+    }
+    const byHand = { ...m, categoryId: groceries, categoryReason: { source: "manual" } as const }
+
+    expect(mergeMatch(byHand, i).merged.categoryReason).toEqual({ source: "manual" })
+    expect(mergeMatch(m, i).merged.categoryReason).toEqual(byRule)
+  })
+
+  it("keeps a Category the Owner removed by hand, whatever a Rule gave the bank's line", () => {
+    const groceries = Schema.decodeSync(CategoryId)("00000000-0000-4000-8000-0000000000c1")
+    const removed = {
+      ...manual(1, "2026-09-10", -1250n),
+      categoryReason: { source: "manual" } as const,
+    }
+    const byRule = {
+      ...imported(2, "2026-09-10", -1250n),
+      categoryId: groceries,
+      categoryReason: { source: "rule", ruleId: null } as const,
+    }
+    const byHand = { ...byRule, categoryReason: { source: "manual" } as const }
+
+    expect(mergeMatch(removed, byRule).merged).toMatchObject({
+      categoryId: null,
+      categoryReason: { source: "manual" },
+    })
+    // A Category given to the bank's line by hand is no Rule's doing, so it stays.
+    expect(mergeMatch(removed, byHand).merged.categoryId).toBe(groceries)
   })
 
   it("appends the manual description after notes the Owner already wrote", () => {

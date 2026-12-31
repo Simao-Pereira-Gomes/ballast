@@ -54,6 +54,14 @@
   --color-asset-cash: var(--asset-cash);
   --color-asset-crypto: var(--asset-crypto);
   --color-asset-other: var(--asset-other);
+
+  /* Report charts. Negative amounts also hang below, or left of, zero. */
+  --color-chart-revenue: var(--chart-revenue);
+  --color-chart-expenses: var(--chart-expenses);
+  --color-chart-net-savings-positive: var(--chart-net-savings-positive);
+  --color-chart-net-savings-negative: var(--chart-net-savings-negative);
+  --color-chart-non-essential: var(--chart-non-essential);
+  --color-chart-uncategorised: var(--chart-uncategorised);
 }
 
 @theme {
@@ -98,6 +106,12 @@
   --asset-cash: oklch(70.9% 0.01 56.259); /* stone-400 */
   --asset-crypto: oklch(76.9% 0.188 70.08); /* amber-500 */
   --asset-other: oklch(66.7% 0.295 322.15); /* fuchsia-500 */
+  --chart-revenue: #257de0;
+  --chart-expenses: #f47230; /* also the Essential share of them */
+  --chart-net-savings-positive: #257de0;
+  --chart-net-savings-negative: #ec4647;
+  --chart-non-essential: #6a4ce2;
+  --chart-uncategorised: oklch(70.9% 0.01 56.259); /* stone-400 */
 }
 
 .dark {
@@ -132,6 +146,12 @@
   --asset-cash: oklch(55.3% 0.013 58.071); /* stone-500 */
   --asset-crypto: oklch(82.8% 0.189 84.429); /* amber-400 */
   --asset-other: oklch(74% 0.238 322.16); /* fuchsia-400 */
+  --chart-revenue: #338ced;
+  --chart-expenses: #e76624;
+  --chart-net-savings-positive: #338ced;
+  --chart-net-savings-negative: #eb6263;
+  --chart-non-essential: #9887ef;
+  --chart-uncategorised: oklch(55.3% 0.013 58.071); /* stone-500 */
 }
 
 @layer base {

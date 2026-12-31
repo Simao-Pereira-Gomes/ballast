@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Inbox, PieChart, TrendingUp, Wallet } from "lucide-react"
+import { ChartColumn, Inbox, PieChart, TrendingUp, Wallet } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { m } from "@/paraglide/messages.js"
 
@@ -8,10 +8,10 @@ export interface Section {
   readonly label: () => string
   readonly shortLabel: () => string
   readonly icon: LucideIcon
-  readonly to?: "/" | "/review"
+  readonly to?: "/" | "/reports" | "/review"
 }
 
-export type SectionKey = "accounts" | "transactions" | "review" | "forecast" | "allocation"
+export type SectionKey = "accounts" | "reports" | "review" | "forecast" | "allocation"
 
 export const sections: readonly Section[] = [
   {
@@ -22,10 +22,11 @@ export const sections: readonly Section[] = [
     to: "/",
   },
   {
-    key: "transactions",
-    label: m.section_transactions,
-    shortLabel: m.section_transactions_short,
-    icon: ArrowLeftRight,
+    key: "reports",
+    label: m.section_reports,
+    shortLabel: m.section_reports_short,
+    icon: ChartColumn,
+    to: "/reports",
   },
   {
     key: "review",

@@ -8,6 +8,10 @@ import balanceCheckpoints from "./migrations/0006_balance_checkpoints.ts"
 import importSkippedCount from "./migrations/0007_import_skipped_count.ts"
 import matches from "./migrations/0008_matches.ts"
 import categories from "./migrations/0009_categories.ts"
+import essentialOverride from "./migrations/0010_essential_override.ts"
+import categorisationRules from "./migrations/0011_categorisation_rules.ts"
+import transfers from "./migrations/0012_transfers.ts"
+import transferMemory from "./migrations/0013_transfer_memory.ts"
 
 const applyMigrations = Migrator.make({})
 
@@ -23,6 +27,10 @@ export const migrate = applyMigrations({
     "0007_import_skipped_count": importSkippedCount,
     "0008_matches": matches,
     "0009_categories": categories,
+    "0010_essential_override": essentialOverride,
+    "0011_categorisation_rules": categorisationRules,
+    "0012_transfers": transfers,
+    "0013_transfer_memory": transferMemory,
   }),
   table: "schema_migration",
 })

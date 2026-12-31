@@ -1,4 +1,4 @@
-import { Data, Schema } from "effect"
+import { Data, Result, Schema } from "effect"
 import type * as Money from "./money.ts"
 import type { OwnerId } from "./owner.ts"
 
@@ -136,7 +136,113 @@ export const starterCategories: readonly StarterCategory[] = [
 export const fitsDirection = (kind: CategoryKind, amount: Money.Money): boolean =>
   kind === "expense" || amount.cents > 0n
 
+/**
+ * Whether a Transaction can carry its own Essential flag: only an Expense can,
+ * which is money out or a Refund (money in with an Expense Category).
+ */
+export const takesEssentialOverride = (amount: Money.Money, kind: CategoryKind | null): boolean =>
+  amount.cents < 0n || kind === "expense"
+
+/** Whether a Transaction is Essential, and whether that is the Owner's own choice for it. */
+export interface EffectiveEssential {
+  /** `null` when there is nothing to say: not an Expense, or no Category and no override. */
+  readonly essential: boolean | null
+  readonly overridden: boolean
+}
+
+/**
+ * The override wins over the Category's default. It is ignored, though kept,
+ * while the line isn't an Expense.
+ */
+export const resolveEssential = (
+  transaction: { readonly amount: Money.Money; readonly essentialOverride: boolean | null },
+  category: Pick<Category, "kind" | "essential"> | null,
+): EffectiveEssential => {
+  if (!takesEssentialOverride(transaction.amount, category?.kind ?? null)) {
+    return { essential: null, overridden: false }
+  }
+  return transaction.essentialOverride === null
+    ? { essential: category?.essential ?? null, overridden: false }
+    : { essential: transaction.essentialOverride, overridden: true }
+}
+
+/** The Transaction isn't an Expense, so it can't be marked Essential or not. */
+export class EssentialUnavailable extends Data.TaggedError("EssentialUnavailable")<{
+  readonly transactionId: string
+}> {}
+
 /** The Category isn't the Owner's, or doesn't fit the Transaction's direction. */
 export class CategoryUnavailable extends Data.TaggedError("CategoryUnavailable")<{
   readonly categoryId: string
 }> {}
+
+export type CategoryProblem =
+  | { readonly field: "name"; readonly problem: "required" | "too_long" }
+  | { readonly field: "parent"; readonly problem: "own_descendant" }
+
+export class InvalidCategory extends Data.TaggedError("InvalidCategory")<{
+  readonly problems: readonly CategoryProblem[]
+}> {}
+
+const maximumNameLength = 100
+
+/** Checks the name the Owner gives a Category. */
+export const decodeCategoryName = (input: string): Result.Result<string, InvalidCategory> => {
+  const name = input.trim()
+  const problem = name === "" ? "required" : name.length > maximumNameLength ? "too_long" : null
+  return problem === null
+    ? Result.succeed(name)
+    : Result.fail(new InvalidCategory({ problems: [{ field: "name", problem }] }))
+}
+
+/** Whether `id` is `ancestorId` or sits anywhere under it. */
+const isWithin = (categories: readonly Category[], id: CategoryId, ancestorId: CategoryId) => {
+  let current: CategoryId | null = id
+  while (current !== null) {
+    if (current === ancestorId) return true
+    const wanted: CategoryId = current
+    current = categories.find((category) => category.id === wanted)?.parentId ?? null
+  }
+  return false
+}
+
+/**
+ * The Categories a Category of this kind can sit under: any of the same kind
+ * except itself and its own subcategories. `id` is `null` for a new one.
+ */
+export const parentChoices = (
+  categories: readonly Category[],
+  kind: CategoryKind,
+  id: CategoryId | null,
+): readonly Category[] =>
+  categories.filter(
+    (category) => category.kind === kind && (id === null || !isWithin(categories, category.id, id)),
+  )
+
+/** Checks that a Category may sit under `parentId`, `null` being the top level. */
+export const checkParent = (
+  categories: readonly Category[],
+  kind: CategoryKind,
+  id: CategoryId | null,
+  parentId: CategoryId | null,
+): Result.Result<CategoryId | null, InvalidCategory | CategoryUnavailable> => {
+  if (parentId === null) return Result.succeed(null)
+  const parent = categories.find((category) => category.id === parentId)
+  if (parent === undefined || parent.kind !== kind) {
+    return Result.fail(new CategoryUnavailable({ categoryId: parentId }))
+  }
+  return id !== null && isWithin(categories, parentId, id)
+    ? Result.fail(
+        new InvalidCategory({ problems: [{ field: "parent", problem: "own_descendant" }] }),
+      )
+    : Result.succeed(parentId)
+}
+
+/** The Categories that can take a removed Category's Transactions. */
+export const replacementChoices = (
+  categories: readonly Category[],
+  id: CategoryId,
+): readonly Category[] => {
+  const removed = categories.find((category) => category.id === id)
+  return categories.filter((category) => category.id !== id && category.kind === removed?.kind)
+}

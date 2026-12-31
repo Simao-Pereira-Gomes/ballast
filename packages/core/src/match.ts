@@ -1,5 +1,6 @@
 import { Data } from "effect"
 import type { CategoryId } from "./category.ts"
+import type { CategoryReason } from "./classifier.ts"
 import * as Money from "./money.ts"
 import type { Transaction, TransactionId } from "./transaction.ts"
 
@@ -65,33 +66,46 @@ export interface MatchSnapshot {
   readonly description: string
   readonly notes: string | null
   readonly categoryId: CategoryId | null
+  readonly essentialOverride: boolean | null
+  readonly categoryReason: CategoryReason
 }
 
 /**
  * Merges a confirmed Match: the imported Transaction survives with the bank's
  * date, amount and description, and the Owner's manual description joins its
- * notes. The manual Transaction's Category wins when it has one. The manual
- * Transaction's own details are returned as a snapshot.
+ * notes. The manual Transaction's Category and Essential override win when it has
+ * them, and a Category removed from it by hand stays removed unless the bank's
+ * line was given one by hand. The manual Transaction's own details are returned
+ * as a snapshot.
  */
 export const mergeMatch = (
   manual: Transaction,
   imported: Transaction,
-): { readonly merged: Transaction; readonly snapshot: MatchSnapshot } => ({
-  merged: {
+): { readonly merged: Transaction; readonly snapshot: MatchSnapshot } => {
+  const manualDecides =
+    manual.categoryId !== null ||
+    (manual.categoryReason.source === "manual" && imported.categoryReason.source !== "manual")
+  const category = manualDecides ? manual : imported
+  const merged: Transaction = {
     ...imported,
-    categoryId: manual.categoryId ?? imported.categoryId,
+    categoryId: category.categoryId,
+    essentialOverride: manual.essentialOverride ?? imported.essentialOverride,
+    categoryReason: category.categoryReason,
     notes: [imported.notes, manual.notes, manual.description]
       .filter((part) => part !== null)
       .join("\n"),
-  },
-  snapshot: {
+  }
+  const snapshot: MatchSnapshot = {
     date: manual.date,
     amount: manual.amount,
     description: manual.description,
     notes: manual.notes,
     categoryId: manual.categoryId,
-  },
-})
+    essentialOverride: manual.essentialOverride,
+    categoryReason: manual.categoryReason,
+  }
+  return { merged, snapshot }
+}
 
 /** The pair isn't a Match currently suggested to this Owner: unknown, already decided, or not theirs. */
 export class MatchNotFound extends Data.TaggedError("MatchNotFound")<{
