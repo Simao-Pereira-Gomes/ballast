@@ -2,7 +2,11 @@ import { Share, formatMonth } from "@ballast/core"
 import type { Money } from "@ballast/core"
 import { ChartColumn } from "lucide-react"
 import { ExpenseBreakdownSection } from "@/components/reports/expense-breakdown.tsx"
-import type { ExpenseReport, PeriodChoice } from "@/components/reports/expense-breakdown.tsx"
+import type { ExpenseReport } from "@/components/reports/expense-breakdown.tsx"
+import { PeriodPicker } from "@/components/reports/period-picker.tsx"
+import type { PeriodChoice } from "@/components/reports/period-picker.tsx"
+import { TrendCharts } from "@/components/reports/trend-charts.tsx"
+import type { TrendMonth } from "@/components/reports/trend-charts.tsx"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
 import { m } from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
@@ -20,16 +24,18 @@ interface MonthReport {
 }
 
 /**
- * The Expense breakdown of the chosen period, then each month's Revenue,
- * Expenses, Net Savings and savings rate, newest first.
+ * Charts of the chosen period's Revenue, Expenses, Net Savings and Expenses by
+ * Category, then every month's figures and savings rate, newest first.
  */
 export function ReportsPage({
   months,
   expenses,
+  trend,
   onPeriodChange,
 }: Readonly<{
   months: readonly MonthReport[]
   expenses: ExpenseReport
+  trend: readonly TrendMonth[]
   onPeriodChange: (period: PeriodChoice) => void
 }>) {
   return (
@@ -45,11 +51,14 @@ export function ReportsPage({
         </div>
       ) : (
         <>
-          <ExpenseBreakdownSection
-            report={expenses}
-            months={months.map((month) => month.month)}
+          <PeriodPicker
+            from={expenses.from}
+            to={expenses.to}
+            choices={choices(months, expenses)}
             onPeriodChange={onPeriodChange}
           />
+          <TrendCharts months={trend} />
+          <ExpenseBreakdownSection report={expenses} />
           <ul className="mt-3 space-y-3">
             {months.map((month) => (
               <Month key={month.month} report={month} />
@@ -60,6 +69,12 @@ export function ReportsPage({
     </main>
   )
 }
+
+/** The months to choose between, newest first: those with Transactions and those chosen. */
+const choices = (months: readonly MonthReport[], { currentMonth, from, to }: ExpenseReport) =>
+  [...new Set([...months.map((month) => month.month), currentMonth, from, to])]
+    .toSorted()
+    .toReversed()
 
 function Month({ report }: Readonly<{ report: MonthReport }>) {
   const heading = `month-${report.month}`

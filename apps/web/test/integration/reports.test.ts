@@ -6,7 +6,7 @@ import { archiveAccount, createAccount } from "../../src/server/accounts.ts"
 import { categorise, listCategories } from "../../src/server/categories.ts"
 import { addHolding } from "../../src/server/holdings.ts"
 import { createOwner } from "../../src/server/owners.ts"
-import { expenseReport, monthlyReport } from "../../src/server/reports.ts"
+import { expenseReport, monthlyReport, trendReport } from "../../src/server/reports.ts"
 import { addManualTransaction } from "../../src/server/transactions.ts"
 import { linkTransfer } from "../../src/server/transfers.ts"
 import { TestDatabase } from "./database.ts"
@@ -141,7 +141,7 @@ const expenses = (owner: OwnerId, period: { from?: string; to?: string }) =>
   )
 
 layer(TestDatabase)("The Expense breakdown", (it) => {
-  it.effect("covers the current month unless a month or range is chosen", () =>
+  it.effect("covers the last twelve months unless a month or range is chosen", () =>
     Effect.gen(function* () {
       const owner = yield* createOwner
       const current = yield* openAccount(owner, "Current")
@@ -157,12 +157,18 @@ layer(TestDatabase)("The Expense breakdown", (it) => {
       const into = yield* add(owner, savings.id, "2026-11-02", "inflow", "500.00")
       yield* linkTransfer(owner, out.id, into.id)
 
-      expect(yield* expenses(owner, {})).toEqual({
+      expect(yield* expenses(owner, { from: "2026-11" })).toEqual({
         from: "2026-11",
         to: "2026-11",
         rows: [[null, 500n]],
         essential: 0n,
         nonEssential: 0n,
+        uncategorised: 500n,
+      })
+      expect(yield* expenses(owner, {})).toMatchObject({
+        from: "2025-12",
+        to: "2026-11",
+        essential: 4700n,
         uncategorised: 500n,
       })
       expect(yield* expenses(owner, { from: "2026-10" })).toMatchObject({
@@ -186,6 +192,69 @@ layer(TestDatabase)("The Expense breakdown", (it) => {
       expect(yield* expenses(owner, { from: "2026-09", to: "2026-11" })).toEqual(range)
       expect(yield* expenses(owner, { from: "2026-11", to: "2026-09" })).toEqual(range)
       expect(yield* expenses(yield* createOwner, { from: "2026-09" })).toMatchObject({ rows: [] })
+    }),
+  )
+})
+
+/** The trend with amounts as cents, to compare by value. */
+const trend = (owner: OwnerId, period: { from?: string; to?: string }) =>
+  trendReport(owner, today, period).pipe(
+    Effect.map((months) =>
+      months.map((m) => ({
+        month: m.month,
+        inProgress: m.inProgress,
+        revenue: m.revenue.cents,
+        expenses: m.expenses.cents,
+        netSavings: m.netSavings.cents,
+      })),
+    ),
+  )
+
+layer(TestDatabase)("The trend over time", (it) => {
+  it.effect("lists every month of the period oldest first, empty ones at zero", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      const account = yield* openAccount(owner, "Current")
+      yield* add(owner, account.id, "2026-09-10", "inflow", "100.00")
+      yield* add(owner, account.id, "2026-11-03", "outflow", "40.00")
+
+      expect(yield* trend(owner, { from: "2026-09", to: "2026-11" })).toEqual([
+        {
+          month: "2026-09",
+          inProgress: false,
+          revenue: 10_000n,
+          expenses: 0n,
+          netSavings: 10_000n,
+        },
+        { month: "2026-10", inProgress: false, revenue: 0n, expenses: 0n, netSavings: 0n },
+        { month: "2026-11", inProgress: true, revenue: 0n, expenses: 4000n, netSavings: -4000n },
+      ])
+    }),
+  )
+
+  it.effect("covers the twelve months ending now unless another period is chosen", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+
+      const months = yield* trend(owner, {})
+
+      expect(months).toHaveLength(12)
+      expect([months[0]?.month, months.at(-1)?.month]).toEqual(["2025-12", "2026-11"])
+      const breakdown = yield* expenseReport(owner, today, {})
+      expect([breakdown.from, breakdown.to]).toEqual(["2025-12", "2026-11"])
+    }),
+  )
+
+  it.effect("ends twelve months at `to` on its own, and keeps the newest of a huge period", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+
+      const ending = yield* trend(owner, { to: "2020-03" })
+      expect([ending[0]?.month, ending.at(-1)?.month]).toEqual(["2019-04", "2020-03"])
+
+      const huge = yield* trend(owner, { from: "0000-01", to: "9999-12" })
+      expect(huge).toHaveLength(120)
+      expect([huge[0]?.month, huge.at(-1)?.month]).toEqual(["9990-01", "9999-12"])
     }),
   )
 })

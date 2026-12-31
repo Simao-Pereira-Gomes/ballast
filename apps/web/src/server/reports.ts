@@ -1,4 +1,4 @@
-import { expenseBreakdown, monthlyTotals, withoutTransfers } from "@ballast/core"
+import { Money, expenseBreakdown, monthlyTotals, withoutTransfers } from "@ballast/core"
 import type { OwnerId } from "@ballast/core"
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
@@ -65,23 +65,69 @@ export interface Period {
   readonly to?: string | undefined
 }
 
+/** How many months the charts and the breakdown cover when the Owner has not chosen. */
+const defaultMonths = 12
+
+/** The most months the charts draw; a longer period keeps its newest. */
+const chartMonths = 120
+
 /**
- * Expenses by Category and by Essential over a month or a range of months. The
- * month `today` falls in unless another is chosen; `to` defaults to `from`, and
- * a range given backwards is turned around.
+ * The first and last month to report: the twelve ending in the month `today`
+ * falls in unless others are chosen. `to` defaults to `from`, `to` on its own
+ * ends twelve months, and a range given backwards is turned around.
  */
+const resolvePeriod = (today: Temporal.PlainDate, period: Period) => {
+  const current = today.toPlainYearMonth()
+  const end = period.to ?? period.from ?? current.toString()
+  const start =
+    period.from ??
+    Temporal.PlainYearMonth.from(end)
+      .subtract({ months: defaultMonths - 1 })
+      .toString()
+  const [from, to] = start <= end ? [start, end] : [end, start]
+  return { currentMonth: current.toString(), from, to }
+}
+
+/** Expenses by Category and by Essential over a month or a range of months. */
 export const expenseReport = (ownerId: OwnerId, today: Temporal.PlainDate, period: Period) =>
   Effect.gen(function* () {
-    const currentMonth = today.toString().slice(0, 7)
-    const start = period.from ?? currentMonth
-    const end = period.to ?? start
-    const [from, to] = start <= end ? [start, end] : [end, start]
+    const { currentMonth, from, to } = resolvePeriod(today, period)
     const inPeriod = (yield* listReportedTransactions(ownerId)).filter(
       (t) => monthOf(t) >= from && monthOf(t) <= to,
     )
     const categories = yield* listCategories(ownerId)
 
     return { currentMonth, from, to, categories, ...expenseBreakdown(inPeriod, categories) }
+  })
+
+/** Every month from `from` to `to`, both included, up to the newest `chartMonths`. */
+const monthsBetween = (from: string, to: string): readonly string[] => {
+  const last = Temporal.PlainYearMonth.from(to)
+  const span = Temporal.PlainYearMonth.from(from).until(last, { largestUnit: "months" }).months
+  const count = Math.min(span + 1, chartMonths)
+  return Array.from({ length: count }, (_, index) =>
+    last.subtract({ months: count - 1 - index }).toString(),
+  )
+}
+
+/**
+ * Revenue, Expenses and Net Savings for every month of the period, oldest first:
+ * a month with no Transactions is there at zero, so the charts keep their time axis.
+ */
+export const trendReport = (ownerId: OwnerId, today: Temporal.PlainDate, period: Period) =>
+  Effect.gen(function* () {
+    const { currentMonth, from, to } = resolvePeriod(today, period)
+    const totals = new Map(
+      monthlyTotals(yield* listReportedTransactions(ownerId), yield* listCategories(ownerId)).map(
+        (total) => [total.month.toString(), total],
+      ),
+    )
+    const none = Money.eur(0n)
+
+    return monthsBetween(from, to).map((month) => {
+      const { revenue = none, expenses = none, netSavings = none } = totals.get(month) ?? {}
+      return { month, inProgress: month === currentMonth, revenue, expenses, netSavings }
+    })
   })
 
 /** The zone whose calendar says which month is in progress; the server itself may run in UTC. */
@@ -94,5 +140,6 @@ export const reportsOfCurrentOwner = (period: Period) =>
     return {
       months: yield* monthlyReport(owner.id, today),
       expenses: yield* expenseReport(owner.id, today, period),
+      trend: yield* trendReport(owner.id, today, period),
     }
   })

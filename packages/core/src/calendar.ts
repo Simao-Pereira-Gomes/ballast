@@ -11,3 +11,7 @@ export const formatMonth = (month: Temporal.PlainYearMonth, locale: Locale): str
   month
     .toPlainDate({ day: 1 })
     .toLocaleString(intlLocale[locale], { month: "long", year: "numeric" })
+
+/** A month's abbreviated name without its year, e.g. "mar." (pt-PT) or "Mar" (en). */
+export const formatShortMonth = (month: Temporal.PlainYearMonth, locale: Locale): string =>
+  month.toPlainDate({ day: 1 }).toLocaleString(intlLocale[locale], { month: "short" })

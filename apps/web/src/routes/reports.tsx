@@ -22,12 +22,13 @@ export const Route = createFileRoute("/reports")({
 })
 
 function ReportsRoute() {
-  const { months, expenses } = Route.useLoaderData()
+  const { months, expenses, trend } = Route.useLoaderData()
   const navigate = useNavigate({ from: Route.fullPath })
   return (
     <ReportsPage
       months={months}
       expenses={expenses}
+      trend={trend}
       onPeriodChange={(period) => void navigate({ search: period, resetScroll: false })}
     />
   )
