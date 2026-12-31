@@ -35,6 +35,8 @@ export interface Transaction {
   readonly notes: string | null
   /** `null` while uncategorised. */
   readonly categoryId: CategoryId | null
+  /** The Owner's own Essential flag for this line; `null` follows the Category's default. */
+  readonly essentialOverride: boolean | null
 }
 
 /** What the Owner enters for a manual Transaction, once checked. */

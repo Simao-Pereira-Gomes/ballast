@@ -1,5 +1,6 @@
 import {
   CategoryUnavailable,
+  EssentialUnavailable,
   HoldingNotFound,
   ImportNotFound,
   InvalidAccount,
@@ -21,14 +22,20 @@ const isFixable = (error: unknown): error is Fixable =>
 
 /** What an action acted on and that may since have gone, e.g. deleted in another tab. */
 type Gone =
-  TransactionNotFound | HoldingNotFound | ImportNotFound | MatchNotFound | CategoryUnavailable
+  | TransactionNotFound
+  | HoldingNotFound
+  | ImportNotFound
+  | MatchNotFound
+  | CategoryUnavailable
+  | EssentialUnavailable
 
 const isGone = (error: unknown): error is Gone =>
   error instanceof TransactionNotFound ||
   error instanceof HoldingNotFound ||
   error instanceof ImportNotFound ||
   error instanceof MatchNotFound ||
-  error instanceof CategoryUnavailable
+  error instanceof CategoryUnavailable ||
+  error instanceof EssentialUnavailable
 
 type ProblemsOf<E> = E extends Fixable ? E["problems"][number] : never
 

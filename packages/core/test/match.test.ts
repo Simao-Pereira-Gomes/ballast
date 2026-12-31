@@ -31,6 +31,7 @@ const manual = (n: number, date: string, cents: bigint, accountId = checking): T
   importId: null,
   notes: null,
   categoryId: null,
+  essentialOverride: null,
 })
 
 const imported = (n: number, date: string, cents: bigint, accountId = checking): Transaction => ({
@@ -122,6 +123,7 @@ describe("mergeMatch", () => {
       description: "coffee",
       notes: null,
       categoryId: null,
+      essentialOverride: null,
     })
   })
 
@@ -133,6 +135,14 @@ describe("mergeMatch", () => {
 
     expect(mergeMatch({ ...m, categoryId: groceries }, i).merged.categoryId).toBe(groceries)
     expect(mergeMatch(m, i).merged.categoryId).toBe(restaurants)
+  })
+
+  it("keeps the manual entry's Essential override, false included", () => {
+    const m = manual(1, "2026-09-10", -1250n)
+    const i = { ...imported(2, "2026-09-10", -1250n), essentialOverride: true }
+
+    expect(mergeMatch({ ...m, essentialOverride: false }, i).merged.essentialOverride).toBe(false)
+    expect(mergeMatch(m, i).merged.essentialOverride).toBe(true)
   })
 
   it("appends the manual description after notes the Owner already wrote", () => {

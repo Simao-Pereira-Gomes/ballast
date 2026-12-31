@@ -509,3 +509,47 @@ test("the Owner categorises similar lines together from the Review Queue, in eit
     .click()
   await expect(page.getByText("Quiosque Azul")).toBeHidden()
 })
+
+test("the Owner overrides the Essential flag of one Transaction, in either language", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open Account" }).click()
+  const accountDialog = page.getByRole("dialog", { name: "Open an Account" })
+  await accountDialog.getByLabel("Name").fill("Dentist fund")
+  await accountDialog.getByRole("radio", { name: /Operating Cash/ }).check()
+  await accountDialog.getByRole("button", { name: "Open Account" }).click()
+  await page.getByRole("link", { name: /Dentist fund/ }).click()
+
+  await page.getByRole("button", { name: "Add Transaction" }).first().click()
+  const add = page.getByRole("dialog", { name: "Add a Transaction" })
+  await add.getByLabel("Amount").fill("240")
+  await add.getByLabel("Description").fill("Emergency dentist")
+  await add.getByRole("button", { name: "Save" }).click()
+  await expect(add).toBeHidden()
+
+  const ledger = page.getByRole("region", { name: "Transactions on this Account" })
+  await ledger.getByRole("button", { name: "Add Category" }).click()
+  const picker = page.getByRole("dialog", { name: "Choose a Category" })
+  await picker.getByRole("button", { name: "Restaurants" }).click()
+  await expect(picker).toBeHidden()
+
+  const chip = ledger.getByRole("button", { name: /Restaurants/ })
+  await chip.click()
+  const essential = picker.getByRole("radio", { name: "Essential", exact: true })
+  await essential.click()
+  await expect(essential).toBeChecked()
+  await page.keyboard.press("Escape")
+  await expect(chip).toHaveText("Food › Restaurants · Essential (override)")
+
+  await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
+  await page.reload()
+  const chipPt = page.getByRole("button", { name: /Restaurantes/ })
+  await expect(chipPt).toHaveText("Alimentação › Restaurantes · Essencial (alterado)")
+  await chipPt.click()
+  const byDefault = page.getByRole("radio", { name: "Por omissão" })
+  await byDefault.click()
+  await expect(byDefault).toBeChecked()
+  await page.keyboard.press("Escape")
+  await expect(chipPt).toHaveText("Alimentação › Restaurantes · Não essencial")
+})

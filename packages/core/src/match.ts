@@ -65,13 +65,14 @@ export interface MatchSnapshot {
   readonly description: string
   readonly notes: string | null
   readonly categoryId: CategoryId | null
+  readonly essentialOverride: boolean | null
 }
 
 /**
  * Merges a confirmed Match: the imported Transaction survives with the bank's
  * date, amount and description, and the Owner's manual description joins its
- * notes. The manual Transaction's Category wins when it has one. The manual
- * Transaction's own details are returned as a snapshot.
+ * notes. The manual Transaction's Category and Essential override win when it has
+ * them. The manual Transaction's own details are returned as a snapshot.
  */
 export const mergeMatch = (
   manual: Transaction,
@@ -80,6 +81,7 @@ export const mergeMatch = (
   merged: {
     ...imported,
     categoryId: manual.categoryId ?? imported.categoryId,
+    essentialOverride: manual.essentialOverride ?? imported.essentialOverride,
     notes: [imported.notes, manual.notes, manual.description]
       .filter((part) => part !== null)
       .join("\n"),
@@ -90,6 +92,7 @@ export const mergeMatch = (
     description: manual.description,
     notes: manual.notes,
     categoryId: manual.categoryId,
+    essentialOverride: manual.essentialOverride,
   },
 })
 

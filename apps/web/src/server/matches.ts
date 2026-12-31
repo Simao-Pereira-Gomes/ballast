@@ -104,16 +104,17 @@ export const confirmMatch = (ownerId: OwnerId, manualId: string, importedId: str
       const { merged, snapshot } = mergeMatch(manual, imported)
       yield* sql`
         UPDATE transaction
-        SET notes = ${merged.notes}, category_id = ${merged.categoryId}, updated_at = now()
+        SET notes = ${merged.notes}, category_id = ${merged.categoryId},
+            essential_override = ${merged.essentialOverride}, updated_at = now()
         WHERE owner_id = ${ownerId} AND id = ${imported.id}
       `
       yield* sql`
         INSERT INTO confirmed_match
           (owner_id, imported_id, manual_date, manual_amount_cents, manual_description, manual_notes,
-           manual_category_id)
+           manual_category_id, manual_essential_override)
         VALUES (${ownerId}, ${imported.id}, ${snapshot.date.toString()},
                 ${snapshot.amount.cents.toString()}, ${snapshot.description}, ${snapshot.notes},
-                ${snapshot.categoryId})
+                ${snapshot.categoryId}, ${snapshot.essentialOverride})
       `
       yield* sql`DELETE FROM transaction WHERE owner_id = ${ownerId} AND id = ${manual.id}`
     }),

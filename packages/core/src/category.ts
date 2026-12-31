@@ -136,6 +136,41 @@ export const starterCategories: readonly StarterCategory[] = [
 export const fitsDirection = (kind: CategoryKind, amount: Money.Money): boolean =>
   kind === "expense" || amount.cents > 0n
 
+/**
+ * Whether a Transaction can carry its own Essential flag: only an Expense can,
+ * which is money out or a Refund (money in with an Expense Category).
+ */
+export const takesEssentialOverride = (amount: Money.Money, kind: CategoryKind | null): boolean =>
+  amount.cents < 0n || kind === "expense"
+
+/** Whether a Transaction is Essential, and whether that is the Owner's own choice for it. */
+export interface EffectiveEssential {
+  /** `null` when there is nothing to say: not an Expense, or no Category and no override. */
+  readonly essential: boolean | null
+  readonly overridden: boolean
+}
+
+/**
+ * The override wins over the Category's default. It is ignored, though kept,
+ * while the line isn't an Expense.
+ */
+export const resolveEssential = (
+  transaction: { readonly amount: Money.Money; readonly essentialOverride: boolean | null },
+  category: Pick<Category, "kind" | "essential"> | null,
+): EffectiveEssential => {
+  if (!takesEssentialOverride(transaction.amount, category?.kind ?? null)) {
+    return { essential: null, overridden: false }
+  }
+  return transaction.essentialOverride === null
+    ? { essential: category?.essential ?? null, overridden: false }
+    : { essential: transaction.essentialOverride, overridden: true }
+}
+
+/** The Transaction isn't an Expense, so it can't be marked Essential or not. */
+export class EssentialUnavailable extends Data.TaggedError("EssentialUnavailable")<{
+  readonly transactionId: string
+}> {}
+
 /** The Category isn't the Owner's, or doesn't fit the Transaction's direction. */
 export class CategoryUnavailable extends Data.TaggedError("CategoryUnavailable")<{
   readonly categoryId: string
