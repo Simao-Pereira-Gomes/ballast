@@ -424,5 +424,11 @@
   "reports_expenses": "Despesa",
   "reports_net_savings": "Poupança líquida",
   "reports_savings_rate": "Taxa de poupança",
-  "reports_unreviewed": "Movimentos por rever: {count}"
+  "reports_unreviewed": "Movimentos por rever: {count}",
+  "reports_breakdown_title": "Despesa por Categoria",
+  "reports_from": "De",
+  "reports_to": "Até",
+  "reports_same_month": "O mesmo mês",
+  "reports_uncategorised": "Sem Categoria",
+  "reports_no_expenses": "Sem Despesa neste período."
 }

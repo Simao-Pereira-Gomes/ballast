@@ -649,6 +649,19 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await expect(month).toContainText("Savings rate")
   await expect(month).toContainText("Lines still to review")
 
+  // The breakdown starts on the current month, and the period stays in the address.
+  const breakdown = page.getByRole("region", { name: "Expenses by Category" })
+  await expect(breakdown.getByRole("definition")).toHaveCount(4)
+  await expect(breakdown.getByRole("listitem").filter({ hasText: "Uncategorised" })).toBeVisible()
+  const thisMonth = await breakdown.getByLabel("From").inputValue()
+  await breakdown.getByLabel("To").selectOption(thisMonth)
+  await expect(breakdown.getByLabel("To")).toHaveValue("")
+  await page.goto("/reports?from=2020-01")
+  await expect(breakdown).toContainText("No Expenses in this period.")
+  await breakdown.getByLabel("To").selectOption(thisMonth)
+  await expect(page).toHaveURL(new RegExp(`from=2020-01&to=${thisMonth}`))
+  await expect(breakdown.getByRole("listitem").filter({ hasText: "Uncategorised" })).toBeVisible()
+
   await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
   await page.reload()
   await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible()
@@ -656,4 +669,8 @@ test("the Owner reads the monthly figures in English and Portuguese", async ({ p
   await expect(mes).toContainText("Poupança líquida")
   await expect(mes).toContainText("Taxa de poupança")
   await expect(mes).toContainText("Movimentos por rever")
+  const despesa = page.getByRole("region", { name: "Despesa por Categoria" })
+  await expect(despesa.getByLabel("De", { exact: true })).toHaveValue("2020-01")
+  await expect(despesa).toContainText("Não essencial")
+  await expect(despesa.getByRole("listitem").filter({ hasText: "Sem Categoria" })).toBeVisible()
 })

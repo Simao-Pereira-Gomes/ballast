@@ -6,7 +6,7 @@ import { archiveAccount, createAccount } from "../../src/server/accounts.ts"
 import { categorise, listCategories } from "../../src/server/categories.ts"
 import { addHolding } from "../../src/server/holdings.ts"
 import { createOwner } from "../../src/server/owners.ts"
-import { monthlyReport } from "../../src/server/reports.ts"
+import { expenseReport, monthlyReport } from "../../src/server/reports.ts"
 import { addManualTransaction } from "../../src/server/transactions.ts"
 import { linkTransfer } from "../../src/server/transfers.ts"
 import { TestDatabase } from "./database.ts"
@@ -119,6 +119,72 @@ layer(TestDatabase)("The monthly report", (it) => {
 
       // A suggested Transfer: `out` is uncategorised and `into` isn't, but both are waiting.
       expect(yield* report(owner)).toEqual([expect.objectContaining({ unreviewed: 2 })])
+    }),
+  )
+})
+
+/** The breakdown with rows named by starter Category and amounts as cents. */
+const expenses = (owner: OwnerId, period: { from?: string; to?: string }) =>
+  expenseReport(owner, today, period).pipe(
+    Effect.map((r) => ({
+      from: r.from,
+      to: r.to,
+      rows: r.byCategory.map((row) => [
+        r.categories.find((c) => c.id === row.categoryId)?.starterKey ?? null,
+        row.total.cents,
+      ]),
+      essential: r.essential.cents,
+      nonEssential: r.nonEssential.cents,
+      uncategorised: r.uncategorised.cents,
+    })),
+  )
+
+layer(TestDatabase)("The Expense breakdown", (it) => {
+  it.effect("covers the current month unless a month or range is chosen", () =>
+    Effect.gen(function* () {
+      const owner = yield* createOwner
+      const current = yield* openAccount(owner, "Current")
+      const savings = yield* openAccount(owner, "Savings")
+      const categories = yield* listCategories(owner)
+      const groceries = categories.find((c) => c.starterKey === "groceries")?.id ?? ""
+      const september = yield* add(owner, current.id, "2026-09-30", "outflow", "7.00")
+      const october = yield* add(owner, current.id, "2026-10-31", "outflow", "40.00")
+      yield* categorise(owner, september.id, groceries)
+      yield* categorise(owner, october.id, groceries)
+      yield* add(owner, current.id, "2026-11-01", "outflow", "5.00")
+      const out = yield* add(owner, current.id, "2026-11-02", "outflow", "500.00")
+      const into = yield* add(owner, savings.id, "2026-11-02", "inflow", "500.00")
+      yield* linkTransfer(owner, out.id, into.id)
+
+      expect(yield* expenses(owner, {})).toEqual({
+        from: "2026-11",
+        to: "2026-11",
+        rows: [[null, 500n]],
+        essential: 0n,
+        nonEssential: 0n,
+        uncategorised: 500n,
+      })
+      expect(yield* expenses(owner, { from: "2026-10" })).toMatchObject({
+        from: "2026-10",
+        to: "2026-10",
+        essential: 4000n,
+        uncategorised: 0n,
+      })
+      const range = {
+        from: "2026-09",
+        to: "2026-11",
+        rows: [
+          ["food", 4700n],
+          ["groceries", 4700n],
+          [null, 500n],
+        ],
+        essential: 4700n,
+        nonEssential: 0n,
+        uncategorised: 500n,
+      }
+      expect(yield* expenses(owner, { from: "2026-09", to: "2026-11" })).toEqual(range)
+      expect(yield* expenses(owner, { from: "2026-11", to: "2026-09" })).toEqual(range)
+      expect(yield* expenses(yield* createOwner, { from: "2026-09" })).toMatchObject({ rows: [] })
     }),
   )
 })

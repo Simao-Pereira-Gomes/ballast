@@ -1,6 +1,8 @@
 import { Share, formatMonth } from "@ballast/core"
 import type { Money } from "@ballast/core"
 import { ChartColumn } from "lucide-react"
+import { ExpenseBreakdownSection } from "@/components/reports/expense-breakdown.tsx"
+import type { ExpenseReport, PeriodChoice } from "@/components/reports/expense-breakdown.tsx"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
 import { m } from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
@@ -17,8 +19,19 @@ interface MonthReport {
   readonly savingsRate: Share.Share | null
 }
 
-/** Each month's Revenue, Expenses, Net Savings and savings rate, newest first. */
-export function ReportsPage({ months }: Readonly<{ months: readonly MonthReport[] }>) {
+/**
+ * The Expense breakdown of the chosen period, then each month's Revenue,
+ * Expenses, Net Savings and savings rate, newest first.
+ */
+export function ReportsPage({
+  months,
+  expenses,
+  onPeriodChange,
+}: Readonly<{
+  months: readonly MonthReport[]
+  expenses: ExpenseReport
+  onPeriodChange: (period: PeriodChoice) => void
+}>) {
   return (
     <main className="mx-auto w-full max-w-3xl px-5 pt-6 pb-28 md:pt-10">
       <h1 className="text-2xl font-black tracking-tight">{m.reports_title()}</h1>
@@ -31,11 +44,18 @@ export function ReportsPage({ months }: Readonly<{ months: readonly MonthReport[
           />
         </div>
       ) : (
-        <ul className="mt-6 space-y-3">
-          {months.map((month) => (
-            <Month key={month.month} report={month} />
-          ))}
-        </ul>
+        <>
+          <ExpenseBreakdownSection
+            report={expenses}
+            months={months.map((month) => month.month)}
+            onPeriodChange={onPeriodChange}
+          />
+          <ul className="mt-3 space-y-3">
+            {months.map((month) => (
+              <Month key={month.month} report={month} />
+            ))}
+          </ul>
+        </>
       )}
     </main>
   )
