@@ -2,8 +2,10 @@ import { directionOf, isRefund, resolveEssential } from "@ballast/core"
 import type {
   AccountSummary,
   BalanceDiscrepancy,
+  CategorisationRule,
   Category,
   CategoryId,
+  CategoryReason,
   Holding,
   Import,
   Transaction,
@@ -65,6 +67,7 @@ export function AccountLedgerPage({
   account,
   transactions,
   categories,
+  rules,
   holdings,
   imports,
   discrepancies,
@@ -88,6 +91,7 @@ export function AccountLedgerPage({
   account: AccountSummary
   transactions: readonly Transaction[]
   categories: readonly Category[]
+  rules: readonly CategorisationRule[]
   holdings: readonly Holding[]
   imports: readonly Import[]
   discrepancies: readonly BalanceDiscrepancy[]
@@ -343,6 +347,7 @@ export function AccountLedgerPage({
                 <TransactionRow
                   transaction={transaction}
                   categories={categories}
+                  rules={rules}
                   transfer={transferOf.get(transaction.id)}
                   onLink={() => {
                     rememberOpener()
@@ -447,6 +452,19 @@ export function AccountLedgerPage({
   )
 }
 
+/** Why a categorised Transaction has its Category. */
+const reasonText = (
+  reason: CategoryReason,
+  rules: readonly CategorisationRule[],
+): string | undefined => {
+  if (reason.source === "none") return undefined
+  if (reason.source === "manual") return m.category_by_hand()
+  const rule = rules.find((r) => r.id === reason.ruleId)
+  return rule === undefined
+    ? m.category_by_deleted_rule()
+    : m.category_by_rule({ pattern: rule.pattern })
+}
+
 const transferActionClass =
   "rounded-full px-3 py-1 text-xs font-medium text-primary outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2"
 
@@ -459,6 +477,7 @@ function TransactionRow({
   transaction,
   categories,
   transfer,
+  rules,
   onOpen,
   onCategorise,
   onLink,
@@ -469,6 +488,7 @@ function TransactionRow({
   transfer: LineTransfer | undefined
   onLink: () => void
   onUnlink: () => Promise<void>
+  rules: readonly CategorisationRule[]
   onOpen: () => void
   onCategorise: () => void
 }>) {
@@ -490,6 +510,7 @@ function TransactionRow({
       setUnlinking(false)
     }
   }
+  const reason = category === undefined ? undefined : reasonText(transaction.categoryReason, rules)
   return (
     <>
       <button
@@ -553,6 +574,9 @@ function TransactionRow({
               </>
             )}
           </button>
+        )}
+        {reason !== undefined && (
+          <span className="min-w-0 truncate text-xs text-muted-foreground">{reason}</span>
         )}
         {counterpart !== null && (
           <>

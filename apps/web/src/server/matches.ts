@@ -3,7 +3,7 @@ import type { OwnerId, Transaction } from "@ballast/core"
 import { Effect, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentOwner } from "./owners.ts"
-import { columns, decodeRows } from "./transactions.ts"
+import { columns, decodeRows, storedRuleId, storedSource } from "./transactions.ts"
 import {
   carryTransferDecisions,
   listTransfers,
@@ -113,7 +113,9 @@ export const confirmMatch = (ownerId: OwnerId, manualId: string, importedId: str
       yield* sql`
         UPDATE transaction
         SET notes = ${merged.notes}, category_id = ${merged.categoryId},
-            essential_override = ${merged.essentialOverride}, updated_at = now()
+            essential_override = ${merged.essentialOverride},
+            category_source = ${storedSource(merged.categoryReason)},
+            category_rule_id = ${storedRuleId(merged.categoryReason)}, updated_at = now()
         WHERE owner_id = ${ownerId} AND id = ${imported.id}
       `
       // The manual entry's Transfer, and what was decided about it, carry over to the bank's line.
@@ -123,10 +125,12 @@ export const confirmMatch = (ownerId: OwnerId, manualId: string, importedId: str
       yield* sql`
         INSERT INTO confirmed_match
           (owner_id, imported_id, manual_date, manual_amount_cents, manual_description, manual_notes,
-         manual_category_id, manual_essential_override, manual_transfer_counterpart_id)
-      VALUES (${ownerId}, ${imported.id}, ${snapshot.date.toString()},
-              ${snapshot.amount.cents.toString()}, ${snapshot.description}, ${snapshot.notes},
-              ${snapshot.categoryId}, ${snapshot.essentialOverride}, ${counterpart})
+           manual_category_id, manual_essential_override, manual_category_source,
+           manual_transfer_counterpart_id)
+        VALUES (${ownerId}, ${imported.id}, ${snapshot.date.toString()},
+                ${snapshot.amount.cents.toString()}, ${snapshot.description}, ${snapshot.notes},
+                ${snapshot.categoryId}, ${snapshot.essentialOverride},
+                ${storedSource(snapshot.categoryReason)}, ${counterpart})
       `
       yield* sql`DELETE FROM transaction WHERE owner_id = ${ownerId} AND id = ${manual.id}`
     }),

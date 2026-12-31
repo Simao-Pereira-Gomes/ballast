@@ -4,6 +4,7 @@ import {
   CategoryKind,
   ImportId,
   OwnerId,
+  RuleId,
   TransactionId,
   TransactionNotFound,
   TransactionSource,
@@ -12,7 +13,7 @@ import {
   fitsDirection,
   normaliseDescription,
 } from "@ballast/core"
-import type { Transaction } from "@ballast/core"
+import type { CategoryReason, Transaction } from "@ballast/core"
 import { Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { getAccount } from "./accounts.ts"
@@ -21,6 +22,7 @@ import { listCheckpoints } from "./checkpoints.ts"
 import { listHoldings } from "./holdings.ts"
 import { listImports } from "./imports.ts"
 import { CurrentOwner } from "./owners.ts"
+import { listRules } from "./rules.ts"
 import { lineTransfersOfCurrentOwner } from "./transfers.ts"
 
 const TransactionRow = Schema.Struct({
@@ -35,24 +37,41 @@ const TransactionRow = Schema.Struct({
   notes: Schema.NullOr(Schema.String),
   categoryId: Schema.NullOr(CategoryId),
   essentialOverride: Schema.NullOr(Schema.Boolean),
+  categorySource: Schema.NullOr(Schema.Literals(["rule", "manual"])),
+  categoryRuleId: Schema.NullOr(RuleId),
 })
+
+const reasonOf = (source: "rule" | "manual" | null, ruleId: RuleId | null): CategoryReason => {
+  if (source === "rule") return { source, ruleId }
+  return { source: source ?? "none" }
+}
 
 export const decodeRows = (rows: unknown) =>
   Schema.decodeUnknownEffect(Schema.Array(TransactionRow))(rows).pipe(
     Effect.orDie,
     Effect.map((decoded) =>
-      decoded.map(({ date, amountCents, ...row }): Transaction => ({
+      decoded.map(({ date, amountCents, categorySource, categoryRuleId, ...row }): Transaction => ({
         ...row,
+        categoryReason: reasonOf(categorySource, categoryRuleId),
         date: Temporal.PlainDate.from(date),
         amount: { cents: amountCents, currency: "EUR" },
       })),
     ),
   )
 
+/** The `category_source` column for a reason. */
+export const storedSource = (reason: CategoryReason) =>
+  reason.source === "none" ? null : reason.source
+
+/** The `category_rule_id` column for a reason. */
+export const storedRuleId = (reason: CategoryReason) =>
+  reason.source === "rule" ? reason.ruleId : null
+
 /** Postgres would hand back a `date` as a JS Date, so it's read as ISO text. */
 export const columns = `id, owner_id AS "ownerId", account_id AS "accountId", date::text AS date,
   amount_cents::text AS "amountCents", description, source, import_id AS "importId", notes,
-  category_id AS "categoryId", essential_override AS "essentialOverride"`
+  category_id AS "categoryId", essential_override AS "essentialOverride",
+  category_source AS "categorySource", category_rule_id AS "categoryRuleId"`
 
 export const asTransactionId = (transactionId: string) =>
   Effect.fromOption(Schema.decodeUnknownOption(TransactionId)(transactionId)).pipe(
@@ -126,6 +145,8 @@ export const editManualTransaction = (ownerId: OwnerId, transactionId: string, i
                   description = ${details.description},
                   description_key = ${normaliseDescription(details.description)},
                   category_id = CASE WHEN ${keepsCategory}::boolean THEN category_id END,
+                  category_source = CASE WHEN ${keepsCategory}::boolean THEN category_source END,
+                  category_rule_id = CASE WHEN ${keepsCategory}::boolean THEN category_rule_id END,
                   updated_at = now()
               WHERE owner_id = ${ownerId} AND id = ${id} AND source = 'manual'
               RETURNING ${sql.literal(columns)}
@@ -189,6 +210,7 @@ export const accountLedgerOfCurrentOwner = (accountId: string) =>
     const account = yield* getAccount(owner.id, accountId)
     const transactions = yield* listTransactions(owner.id, account.id)
     const categories = yield* listCategories(owner.id)
+    const rules = yield* listRules(owner.id)
     const holdings = yield* listHoldings(owner.id, account.id)
     const imports = yield* listImports(owner.id, account.id)
     const discrepancies = findDiscrepancies(
@@ -196,7 +218,16 @@ export const accountLedgerOfCurrentOwner = (accountId: string) =>
       transactions,
     )
     const transfers = yield* lineTransfersOfCurrentOwner(transactions)
-    return { account, transactions, categories, holdings, imports, discrepancies, transfers }
+    return {
+      account,
+      transactions,
+      categories,
+      rules,
+      holdings,
+      imports,
+      discrepancies,
+      transfers,
+    }
   })
 
 export const addManualTransactionForCurrentOwner = (accountId: string, input: unknown) =>

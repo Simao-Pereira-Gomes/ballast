@@ -44,6 +44,7 @@ const transaction = (
   notes: null,
   categoryId: into?.id ?? null,
   essentialOverride: null,
+  categoryReason: into === null ? { source: "none" } : { source: "manual" },
 })
 
 /** The totals with months as ISO text and amounts as cents, to compare by value. */

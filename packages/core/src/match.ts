@@ -1,5 +1,6 @@
 import { Data } from "effect"
 import type { CategoryId } from "./category.ts"
+import type { CategoryReason } from "./classifier.ts"
 import * as Money from "./money.ts"
 import type { Transaction, TransactionId } from "./transaction.ts"
 
@@ -66,6 +67,7 @@ export interface MatchSnapshot {
   readonly notes: string | null
   readonly categoryId: CategoryId | null
   readonly essentialOverride: boolean | null
+  readonly categoryReason: CategoryReason
 }
 
 /**
@@ -82,6 +84,7 @@ export const mergeMatch = (
     ...imported,
     categoryId: manual.categoryId ?? imported.categoryId,
     essentialOverride: manual.essentialOverride ?? imported.essentialOverride,
+    categoryReason: manual.categoryId === null ? imported.categoryReason : manual.categoryReason,
     notes: [imported.notes, manual.notes, manual.description]
       .filter((part) => part !== null)
       .join("\n"),
@@ -93,6 +96,7 @@ export const mergeMatch = (
     notes: manual.notes,
     categoryId: manual.categoryId,
     essentialOverride: manual.essentialOverride,
+    categoryReason: manual.categoryReason,
   },
 })
 

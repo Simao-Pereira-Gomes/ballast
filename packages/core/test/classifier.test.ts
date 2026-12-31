@@ -1,0 +1,109 @@
+import { Schema } from "effect"
+import { Result } from "effect"
+import { describe, expect, it } from "vitest"
+import { CategoryId, Money, OwnerId, RuleId, classify, decodeRuleDetails } from "../src/index.ts"
+import type { CategorisationRule, Category, CategoryKind } from "../src/index.ts"
+
+const owner = Schema.decodeSync(OwnerId)("00000000-0000-4000-8000-000000000001")
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
+const categoryId = (n: number) => Schema.decodeSync(CategoryId)(uuid(n))
+
+const category = (n: number, kind: CategoryKind): Category => ({
+  id: categoryId(n),
+  ownerId: owner,
+  parentId: null,
+  kind,
+  starterKey: null,
+  name: `Category ${n}`,
+  essential: kind === "expense" ? false : null,
+})
+
+const groceries = category(1, "expense")
+const restaurants = category(2, "expense")
+const salary = category(3, "revenue")
+const categories = [groceries, restaurants, salary]
+
+const rule = (n: number, pattern: string, to: Category): CategorisationRule => ({
+  id: Schema.decodeSync(RuleId)(uuid(100 + n)),
+  ownerId: owner,
+  pattern,
+  categoryId: to.id,
+})
+
+const spent = (description: string) => ({ description, amount: Money.eur(-1250n) })
+const received = (description: string) => ({ description, amount: Money.eur(1250n) })
+
+describe("classify", () => {
+  it("assigns the Category of a Rule whose text the description contains, and says which", () => {
+    const continente = rule(1, "CONTINENTE", groceries)
+
+    expect(classify(spent("COMPRA 1234 CONTINENTE MAIA"), [continente], categories)).toEqual({
+      categoryId: groceries.id,
+      categoryReason: { source: "rule", ruleId: continente.id },
+    })
+  })
+
+  it("matches without regard to case or spacing, but keeps accents", () => {
+    const cafe = rule(1, "  Café   Central ", restaurants)
+
+    expect(classify(spent("COMPRA CAFÉ  CENTRAL"), [cafe], categories).categoryId).toBe(
+      restaurants.id,
+    )
+    expect(classify(spent("COMPRA CAFE CENTRAL"), [cafe], categories).categoryId).toBeNull()
+  })
+
+  it("leaves a description no Rule matches uncategorised", () => {
+    const rules = [rule(1, "continente", groceries)]
+
+    expect(classify(spent("PINGO DOCE"), rules, categories)).toEqual({
+      categoryId: null,
+      categoryReason: { source: "none" },
+    })
+  })
+
+  it("lets the first matching Rule in priority order win", () => {
+    const narrow = rule(1, "continente cafetaria", restaurants)
+    const broad = rule(2, "continente", groceries)
+    const line = spent("CONTINENTE CAFETARIA")
+
+    expect(classify(line, [narrow, broad], categories).categoryReason).toEqual({
+      source: "rule",
+      ruleId: narrow.id,
+    })
+    expect(classify(line, [broad, narrow], categories).categoryReason).toEqual({
+      source: "rule",
+      ruleId: broad.id,
+    })
+  })
+
+  it("passes over a Rule whose Category doesn't fit the direction", () => {
+    const payRule = rule(1, "acme", salary)
+    const shopRule = rule(2, "acme", groceries)
+
+    expect(classify(spent("ACME"), [payRule, shopRule], categories).categoryId).toBe(groceries.id)
+    expect(classify(received("ACME"), [payRule, shopRule], categories).categoryId).toBe(salary.id)
+    // Money back from a merchant is a Refund in its Expense Category.
+    expect(classify(received("ACME"), [shopRule], categories).categoryId).toBe(groceries.id)
+  })
+})
+
+describe("decodeRuleDetails", () => {
+  it("trims the text to look for", () => {
+    expect(decodeRuleDetails({ pattern: "  continente ", categoryId: groceries.id })).toEqual(
+      Result.succeed({ pattern: "continente", categoryId: groceries.id }),
+    )
+  })
+
+  it.each([
+    [{ pattern: "  ", categoryId: groceries.id }, [{ field: "pattern", problem: "required" }]],
+    [
+      { pattern: "a".repeat(201), categoryId: groceries.id },
+      [{ field: "pattern", problem: "too_long" }],
+    ],
+    [{ pattern: "a", categoryId: "" }, [{ field: "category", problem: "required" }]],
+  ])("names what is wrong with %o", (input, problems) => {
+    const result = decodeRuleDetails(input)
+
+    expect(Result.isFailure(result) && result.failure.problems).toEqual(problems)
+  })
+})
