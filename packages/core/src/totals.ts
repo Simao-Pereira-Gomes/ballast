@@ -1,3 +1,4 @@
+import { resolveEssential } from "./category.ts"
 import type { Category, CategoryId } from "./category.ts"
 import * as Money from "./money.ts"
 import * as Share from "./share.ts"
@@ -9,6 +10,23 @@ export const isRefund = (
   transaction: Pick<Transaction, "amount">,
   category: Pick<Category, "kind"> | undefined,
 ): boolean => category?.kind === "expense" && directionOf(transaction) === "inflow"
+
+/** Whether a Transaction counts towards Expenses: money out, or a Refund taking away from them. */
+const isExpense = (
+  transaction: Pick<Transaction, "amount">,
+  category: Pick<Category, "kind"> | undefined,
+): boolean => directionOf(transaction) === "outflow" || isRefund(transaction, category)
+
+/** The Category a Transaction is in; `undefined` for an uncategorised one. */
+const categoryOf = (
+  { categoryId }: Pick<Transaction, "categoryId">,
+  byId: ReadonlyMap<CategoryId, Category>,
+): Category | undefined => {
+  if (categoryId === null) return undefined
+  const category = byId.get(categoryId)
+  if (category === undefined) throw new Error(`totals: unknown Category ${categoryId}`)
+  return category
+}
 
 export interface CategoryTotal {
   /** `null` for the uncategorised Transactions. */
@@ -58,15 +76,11 @@ export const monthlyTotals = (
     months.set(key, month)
 
     const { categoryId, amount } = transaction
-    const category = categoryId === null ? undefined : byId.get(categoryId)
-    if (categoryId !== null && category === undefined) {
-      throw new Error(`monthlyTotals: unknown Category ${categoryId}`)
-    }
-    if (directionOf(transaction) === "inflow" && !isRefund(transaction, category)) {
-      month.revenue = Money.add(month.revenue, amount)
-    } else {
+    if (isExpense(transaction, categoryOf(transaction, byId))) {
       const total = month.expenses.get(categoryId) ?? Money.eur(0n)
       month.expenses.set(categoryId, Money.subtract(total, amount))
+    } else {
+      month.revenue = Money.add(month.revenue, amount)
     }
   }
 
@@ -84,4 +98,69 @@ export const monthlyTotals = (
         savingsRate: revenue.cents === 0n ? null : Share.of(netSavings.cents, revenue.cents),
       }
     })
+}
+
+export interface ExpenseBreakdown {
+  /** Net of Refunds. */
+  readonly total: Money.Money
+  /**
+   * A row for each Category with Expenses in it or below it, its total including
+   * its subcategories', in the order the Categories are given; then the
+   * uncategorised row, if any.
+   */
+  readonly byCategory: readonly CategoryTotal[]
+  readonly essential: Money.Money
+  readonly nonEssential: Money.Money
+  /** The Expenses with no Category and no override to say whether they are Essential. */
+  readonly uncategorised: Money.Money
+}
+
+/**
+ * The Expenses of these Transactions, by Category and by Essential. The caller
+ * picks the period and leaves out Transfers.
+ */
+export const expenseBreakdown = (
+  transactions: readonly Transaction[],
+  categories: readonly Category[],
+): ExpenseBreakdown => {
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  const rows = new Map<CategoryId | null, Money.Money>()
+  let total = Money.eur(0n)
+  let essential = Money.eur(0n)
+  let nonEssential = Money.eur(0n)
+  let uncategorised = Money.eur(0n)
+  const addTo = (categoryId: CategoryId | null, spent: Money.Money) =>
+    rows.set(categoryId, Money.add(rows.get(categoryId) ?? Money.eur(0n), spent))
+
+  for (const transaction of transactions) {
+    const category = categoryOf(transaction, byId)
+    if (!isExpense(transaction, category)) continue
+    const spent = Money.subtract(Money.eur(0n), transaction.amount)
+    total = Money.add(total, spent)
+
+    const flag = resolveEssential(transaction, category ?? null).essential
+    if (flag === true) essential = Money.add(essential, spent)
+    else if (flag === false) nonEssential = Money.add(nonEssential, spent)
+    else uncategorised = Money.add(uncategorised, spent)
+
+    if (category === undefined) addTo(null, spent)
+    for (
+      let current = category;
+      current !== undefined;
+      current = current.parentId === null ? undefined : byId.get(current.parentId)
+    ) {
+      addTo(current.id, spent)
+    }
+  }
+
+  return {
+    total,
+    byCategory: [...categories.map((category) => category.id), null].flatMap((categoryId) => {
+      const amount = rows.get(categoryId)
+      return amount === undefined ? [] : [{ categoryId, total: amount }]
+    }),
+    essential,
+    nonEssential,
+    uncategorised,
+  }
 }

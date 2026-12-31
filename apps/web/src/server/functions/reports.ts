@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start"
-import { monthlyReportOfCurrentOwner } from "../reports.ts"
+import { Schema } from "effect"
+import { reportsOfCurrentOwner } from "../reports.ts"
 import { runQuery } from "../runtime.ts"
 
-export const getMonthlyReport = createServerFn({ method: "GET" }).handler(() =>
-  runQuery(monthlyReportOfCurrentOwner),
-)
+const Period = Schema.Struct({
+  from: Schema.optionalKey(Schema.String),
+  to: Schema.optionalKey(Schema.String),
+})
+
+export const getReports = createServerFn({ method: "GET" })
+  .validator(Schema.toStandardSchemaV1(Period))
+  .handler(({ data }) => runQuery(reportsOfCurrentOwner(data)))
