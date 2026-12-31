@@ -423,6 +423,40 @@ test("the Owner filters the Categories by name, ignoring case and accents", asyn
   await expect(filter).toHaveValue("")
 })
 
+test("money in under an Expense Category is labelled a Refund, in either language", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open Account" }).click()
+  const accountDialog = page.getByRole("dialog", { name: "Open an Account" })
+  await accountDialog.getByLabel("Name").fill("Refunds cash")
+  await accountDialog.getByRole("radio", { name: /Operating Cash/ }).check()
+  await accountDialog.getByRole("button", { name: "Open Account" }).click()
+  await page.getByRole("link", { name: /Refunds cash/ }).click()
+
+  await page.getByRole("button", { name: "Add Transaction" }).first().click()
+  const add = page.getByRole("dialog", { name: "Add a Transaction" })
+  await add.getByRole("radio", { name: "Money in" }).check()
+  await add.getByLabel("Amount").fill("25")
+  await add.getByLabel("Description").fill("Returned shoes")
+  await add.getByRole("button", { name: "Save" }).click()
+  await expect(add).toBeHidden()
+
+  const ledger = page.getByRole("region", { name: "Transactions on this Account" })
+  const line = ledger.getByRole("button", { name: /^Returned shoes/ })
+  await expect(line).not.toContainText("Refund")
+
+  await ledger.getByRole("button", { name: "Add Category" }).click()
+  const picker = page.getByRole("dialog", { name: "Choose a Category" })
+  await picker.getByRole("button", { name: "Clothing" }).click()
+  await expect(picker).toBeHidden()
+  await expect(line).toContainText("Refund")
+
+  await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
+  await page.reload()
+  await expect(page.getByRole("button", { name: /^Returned shoes/ })).toContainText("Reembolso")
+})
+
 test("the Owner categorises similar lines together from the Review Queue, in either language", async ({
   page,
 }) => {

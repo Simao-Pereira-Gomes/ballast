@@ -1,4 +1,4 @@
-import { directionOf } from "@ballast/core"
+import { directionOf, isRefund } from "@ballast/core"
 import type {
   AccountSummary,
   BalanceDiscrepancy,
@@ -426,6 +426,11 @@ function TransactionRow({
             <span className="rounded-full bg-secondary px-2 text-xs leading-5 font-medium text-secondary-foreground">
               {transaction.source === "manual" ? m.source_manual() : m.source_import()}
             </span>
+            {isRefund(transaction, category) && (
+              <span className="rounded-full bg-primary/10 px-2 text-xs leading-5 font-medium text-primary">
+                {m.transaction_refund()}
+              </span>
+            )}
           </p>
           {transaction.notes !== null && (
             <p className="mt-0.5 truncate text-sm text-muted-foreground">{transaction.notes}</p>
