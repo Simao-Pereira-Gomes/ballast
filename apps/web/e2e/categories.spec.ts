@@ -43,7 +43,10 @@ test.describe("in a pt-PT browser", () => {
     await expect(add).toBeHidden()
 
     await page.goto("/")
-    await page.getByRole("button", { name: /Abrir (a primeira )?conta/ }).click()
+    await page
+      .getByRole("button", { name: /Abrir (a primeira )?conta/ })
+      .first()
+      .click()
     const open = page.getByRole("dialog", { name: "Abrir uma conta" })
     await open.getByLabel("Nome").fill("Carteira de categorias")
     await open.getByRole("radio", { name: /Dinheiro corrente/ }).check()
