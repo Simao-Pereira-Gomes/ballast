@@ -18,11 +18,13 @@ export const restoreMergedManualEntries = (ownerId: OwnerId, importId: ImportId)
       description: string
       notes: string | null
       categoryId: string | null
+      categorySource: string | null
     }>`
       SELECT t.account_id AS "accountId", c.manual_date::text AS date,
              c.manual_amount_cents::text AS "amountCents",
              c.manual_description AS description, c.manual_notes AS notes,
-             c.manual_category_id AS "categoryId"
+             c.manual_category_id AS "categoryId",
+             c.manual_category_source AS "categorySource"
       FROM confirmed_match c
       JOIN transaction t ON t.owner_id = c.owner_id AND t.id = c.imported_id
       WHERE c.owner_id = ${ownerId} AND t.import_id = ${importId}
@@ -31,10 +33,10 @@ export const restoreMergedManualEntries = (ownerId: OwnerId, importId: ImportId)
       yield* sql`
         INSERT INTO transaction
           (owner_id, account_id, date, amount_cents, description, description_key, source, notes,
-           category_id)
+           category_id, category_source)
         VALUES (${ownerId}, ${entry.accountId}, ${entry.date}, ${entry.amountCents},
                 ${entry.description}, ${normaliseDescription(entry.description)}, 'manual',
-                ${entry.notes}, ${entry.categoryId})
+                ${entry.notes}, ${entry.categoryId}, ${entry.categorySource})
       `
     }
   })

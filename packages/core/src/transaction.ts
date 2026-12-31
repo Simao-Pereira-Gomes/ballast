@@ -1,6 +1,7 @@
 import { Data, Result, Schema } from "effect"
 import type { AccountId } from "./account.ts"
 import type { CategoryId } from "./category.ts"
+import type { CategoryReason } from "./classifier.ts"
 import type { ImportId } from "./import.ts"
 import * as Money from "./money.ts"
 import type { OwnerId } from "./owner.ts"
@@ -35,6 +36,7 @@ export interface Transaction {
   readonly notes: string | null
   /** `null` while uncategorised. */
   readonly categoryId: CategoryId | null
+  readonly categoryReason: CategoryReason
 }
 
 /** What the Owner enters for a manual Transaction, once checked. */

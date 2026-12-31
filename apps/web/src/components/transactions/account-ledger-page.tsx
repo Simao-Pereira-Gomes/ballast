@@ -2,8 +2,10 @@ import { directionOf } from "@ballast/core"
 import type {
   AccountSummary,
   BalanceDiscrepancy,
+  CategorisationRule,
   Category,
   CategoryId,
+  CategoryReason,
   Holding,
   Import,
   Transaction,
@@ -63,6 +65,7 @@ export function AccountLedgerPage({
   account,
   transactions,
   categories,
+  rules,
   holdings,
   imports,
   discrepancies,
@@ -82,6 +85,7 @@ export function AccountLedgerPage({
   account: AccountSummary
   transactions: readonly Transaction[]
   categories: readonly Category[]
+  rules: readonly CategorisationRule[]
   holdings: readonly Holding[]
   imports: readonly Import[]
   discrepancies: readonly BalanceDiscrepancy[]
@@ -321,6 +325,7 @@ export function AccountLedgerPage({
                 <TransactionRow
                   transaction={transaction}
                   categories={categories}
+                  rules={rules}
                   onCategorise={() => {
                     rememberOpener()
                     setNotSaved(false)
@@ -393,6 +398,19 @@ export function AccountLedgerPage({
   )
 }
 
+/** Why a categorised Transaction has its Category. */
+const reasonText = (
+  reason: CategoryReason,
+  rules: readonly CategorisationRule[],
+): string | undefined => {
+  if (reason.source === "none") return undefined
+  if (reason.source === "manual") return m.category_by_hand()
+  const rule = rules.find((r) => r.id === reason.ruleId)
+  return rule === undefined
+    ? m.category_by_deleted_rule()
+    : m.category_by_rule({ pattern: rule.pattern })
+}
+
 /**
  * A Transaction line, marked manual or imported, that opens the Transaction,
  * with its Category below as a separate control.
@@ -400,16 +418,19 @@ export function AccountLedgerPage({
 function TransactionRow({
   transaction,
   categories,
+  rules,
   onOpen,
   onCategorise,
 }: Readonly<{
   transaction: Transaction
   categories: readonly Category[]
+  rules: readonly CategorisationRule[]
   onOpen: () => void
   onCategorise: () => void
 }>) {
   const category = categories.find((c) => c.id === transaction.categoryId)
   const descriptionId = `transaction-${transaction.id}-description`
+  const reason = category === undefined ? undefined : reasonText(transaction.categoryReason, rules)
   return (
     <>
       <button
@@ -440,7 +461,7 @@ function TransactionRow({
           {formatMoney(transaction.amount)}
         </p>
       </button>
-      <div className="flex px-5 pb-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-3">
         <button
           type="button"
           aria-describedby={descriptionId}
@@ -462,6 +483,9 @@ function TransactionRow({
             </>
           )}
         </button>
+        {reason !== undefined && (
+          <span className="min-w-0 truncate text-xs text-muted-foreground">{reason}</span>
+        )}
       </div>
     </>
   )

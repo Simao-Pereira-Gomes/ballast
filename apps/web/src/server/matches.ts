@@ -3,7 +3,7 @@ import type { OwnerId, Transaction } from "@ballast/core"
 import { Effect, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentOwner } from "./owners.ts"
-import { columns, decodeRows } from "./transactions.ts"
+import { columns, decodeRows, storedRuleId, storedSource } from "./transactions.ts"
 
 const PairRow = Schema.Struct({ manualId: TransactionId, importedId: TransactionId })
 
@@ -104,16 +104,18 @@ export const confirmMatch = (ownerId: OwnerId, manualId: string, importedId: str
       const { merged, snapshot } = mergeMatch(manual, imported)
       yield* sql`
         UPDATE transaction
-        SET notes = ${merged.notes}, category_id = ${merged.categoryId}, updated_at = now()
+        SET notes = ${merged.notes}, category_id = ${merged.categoryId},
+            category_source = ${storedSource(merged.categoryReason)},
+            category_rule_id = ${storedRuleId(merged.categoryReason)}, updated_at = now()
         WHERE owner_id = ${ownerId} AND id = ${imported.id}
       `
       yield* sql`
         INSERT INTO confirmed_match
           (owner_id, imported_id, manual_date, manual_amount_cents, manual_description, manual_notes,
-           manual_category_id)
+           manual_category_id, manual_category_source)
         VALUES (${ownerId}, ${imported.id}, ${snapshot.date.toString()},
                 ${snapshot.amount.cents.toString()}, ${snapshot.description}, ${snapshot.notes},
-                ${snapshot.categoryId})
+                ${snapshot.categoryId}, ${storedSource(snapshot.categoryReason)})
       `
       yield* sql`DELETE FROM transaction WHERE owner_id = ${ownerId} AND id = ${manual.id}`
     }),

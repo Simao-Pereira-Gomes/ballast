@@ -72,7 +72,9 @@ export const categorise = (ownerId: OwnerId, transactionId: string, categoryId: 
             }
           }
           return yield* sql`
-            UPDATE transaction SET category_id = ${chosen.value}, updated_at = now()
+            UPDATE transaction
+            SET category_id = ${chosen.value}, category_source = 'manual',
+                category_rule_id = NULL, updated_at = now()
             WHERE owner_id = ${ownerId} AND id = ${id}
           `
         }),
