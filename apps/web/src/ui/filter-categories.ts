@@ -2,7 +2,7 @@ import type { Category } from "@ballast/core"
 import { categoryPath } from "./category-names.ts"
 
 /** Folds case and accents, so "saude" finds "Saúde". */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

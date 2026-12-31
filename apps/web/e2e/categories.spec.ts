@@ -33,6 +33,15 @@ test.describe("in a pt-PT browser", () => {
   test.use({ locale: "pt-PT" })
 
   test("the Owner is asked where a used Category's Transactions go", async ({ page }) => {
+    // The specs share one database, so only a Category made here is removed.
+    await page.goto("/settings/categories")
+    await page.getByRole("button", { name: "Nova categoria" }).click()
+    const add = page.getByRole("dialog", { name: "Nova categoria" })
+    await add.getByLabel("Nome").fill("Mercearia")
+    await add.getByLabel("Dentro de").selectOption({ label: "Alimentação" })
+    await add.getByRole("button", { name: "Guardar" }).click()
+    await expect(add).toBeHidden()
+
     await page.goto("/")
     await page.getByRole("button", { name: /Abrir (a primeira )?conta/ }).click()
     const open = page.getByRole("dialog", { name: "Abrir uma conta" })
@@ -49,12 +58,12 @@ test.describe("in a pt-PT browser", () => {
     await entry.getByRole("button", { name: "Guardar" }).click()
     await expect(entry).toBeHidden()
     await page.getByRole("button", { name: "Escolher categoria" }).click()
-    await page.getByRole("dialog").getByRole("button", { name: "Supermercado" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Mercearia" }).click()
     await expect(page.getByRole("dialog")).toBeHidden()
 
     await page.goto("/settings/categories")
     await expect(page.getByRole("heading", { name: "Categorias", level: 1 })).toBeVisible()
-    await page.getByRole("button", { name: "Editar Alimentação › Supermercado" }).click()
+    await page.getByRole("button", { name: "Editar Alimentação › Mercearia" }).click()
     const edit = page.getByRole("dialog", { name: "Editar categoria" })
     await edit.getByRole("button", { name: "Remover categoria" }).click()
     await edit

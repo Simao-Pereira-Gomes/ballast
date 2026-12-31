@@ -422,3 +422,90 @@ test("the Owner filters the Categories by name, ignoring case and accents", asyn
   await page.getByText("Saúde › Farmácia").click()
   await expect(filter).toHaveValue("")
 })
+
+test("money in under an Expense Category is labelled a Refund, in either language", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open Account" }).click()
+  const accountDialog = page.getByRole("dialog", { name: "Open an Account" })
+  await accountDialog.getByLabel("Name").fill("Refunds cash")
+  await accountDialog.getByRole("radio", { name: /Operating Cash/ }).check()
+  await accountDialog.getByRole("button", { name: "Open Account" }).click()
+  await page.getByRole("link", { name: /Refunds cash/ }).click()
+
+  await page.getByRole("button", { name: "Add Transaction" }).first().click()
+  const add = page.getByRole("dialog", { name: "Add a Transaction" })
+  await add.getByRole("radio", { name: "Money in" }).check()
+  await add.getByLabel("Amount").fill("25")
+  await add.getByLabel("Description").fill("Returned shoes")
+  await add.getByRole("button", { name: "Save" }).click()
+  await expect(add).toBeHidden()
+
+  const ledger = page.getByRole("region", { name: "Transactions on this Account" })
+  const line = ledger.getByRole("button", { name: /^Returned shoes/ })
+  await expect(line).not.toContainText("Refund")
+
+  await ledger.getByRole("button", { name: "Add Category" }).click()
+  const picker = page.getByRole("dialog", { name: "Choose a Category" })
+  await picker.getByRole("button", { name: "Clothing" }).click()
+  await expect(picker).toBeHidden()
+  await expect(line).toContainText("Refund")
+
+  await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
+  await page.reload()
+  await expect(page.getByRole("button", { name: /^Returned shoes/ })).toContainText("Reembolso")
+})
+
+test("the Owner categorises similar lines together from the Review Queue, in either language", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open Account" }).click()
+  const accountDialog = page.getByRole("dialog", { name: "Open an Account" })
+  await accountDialog.getByLabel("Name").fill("Groceries card")
+  await accountDialog.getByRole("radio", { name: /Operating Cash/ }).check()
+  await accountDialog.getByRole("button", { name: "Open Account" }).click()
+  await page.getByRole("link", { name: /Groceries card/ }).click()
+
+  const add = page.getByRole("dialog", { name: "Add a Transaction" })
+  const spend = async (description: string, amount: string) => {
+    await page.getByRole("button", { name: "Add Transaction" }).first().click()
+    await add.getByLabel("Amount").fill(amount)
+    await add.getByLabel("Description").fill(description)
+    await add.getByRole("button", { name: "Save" }).click()
+    await expect(add).toBeHidden()
+  }
+  await spend("MERCADO AZUL", "10")
+  await spend("Mercado  Azul", "20")
+  await spend("Quiosque Azul", "3")
+
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: /Review Queue \d+ waiting/ })
+    .click()
+  const queue = page.getByRole("region", { name: "Uncategorised" })
+  await queue.getByLabel("Filter by description").fill("azul")
+  await expect(queue.getByRole("listitem")).toHaveCount(3)
+
+  await queue.getByRole("button", { name: "Select 2 similar" }).first().click()
+  await expect(queue.getByText("Selected: 2")).toBeVisible()
+  await queue.getByRole("button", { name: "Categorise" }).click()
+  const picker = page.getByRole("dialog", { name: "Choose a Category" })
+  await picker.getByRole("button", { name: "Groceries" }).click()
+  await expect(picker).toBeHidden()
+
+  await expect(queue.getByRole("listitem")).toHaveCount(1)
+  await expect(queue.getByRole("listitem")).toContainText("Quiosque Azul")
+
+  await page.context().addCookies([{ name: "PARAGLIDE_LOCALE", value: "pt-PT", url: page.url() }])
+  await page.reload()
+  const fila = page.getByRole("region", { name: "Sem Categoria" })
+  await fila.getByRole("checkbox", { name: /Quiosque Azul/ }).check()
+  await fila.getByRole("button", { name: "Categorizar" }).click()
+  await page
+    .getByRole("dialog", { name: "Escolher uma Categoria" })
+    .getByRole("button", { name: "Restaurantes" })
+    .click()
+  await expect(page.getByText("Quiosque Azul")).toBeHidden()
+})
