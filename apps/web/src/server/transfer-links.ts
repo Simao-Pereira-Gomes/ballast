@@ -1,5 +1,5 @@
-import { TransactionId } from "@ballast/core"
-import type { OwnerId, TransferPair } from "@ballast/core"
+import { AccountId, Direction, TransactionId } from "@ballast/core"
+import type { OwnerId, RememberedTransfer, TransferPair } from "@ballast/core"
 import { Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 
@@ -33,6 +33,69 @@ export const listRejectedTransfers = (ownerId: OwnerId) =>
     )
   })
 
+const MemoryRows = Schema.Array(
+  Schema.Struct({
+    accountId: AccountId,
+    direction: Direction,
+    description: Schema.String,
+    counterpartId: AccountId,
+  }),
+)
+
+/** What the Owner said about lines that are Transfers, newest first, for active Accounts. */
+export const listRememberedTransfers = (ownerId: OwnerId) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient
+    const rows = yield* sql`
+      SELECT m.account_id AS "accountId", m.direction, m.description,
+             m.counterpart_account_id AS "counterpartId"
+      FROM transfer_memory m
+      JOIN account a ON a.owner_id = m.owner_id AND a.id = m.counterpart_account_id
+      WHERE m.owner_id = ${ownerId} AND a.archived_at IS NULL
+      ORDER BY m.created_at DESC
+    `
+    const memories: readonly RememberedTransfer[] = yield* Schema.decodeUnknownEffect(MemoryRows)(
+      rows,
+    ).pipe(Effect.orDie)
+    return memories
+  })
+
+/** Remembers the Owner's answer, replacing an earlier one about the same lines. */
+export const saveRememberedTransfer = (ownerId: OwnerId, memory: RememberedTransfer) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient
+    yield* sql`
+      INSERT INTO transfer_memory
+        (owner_id, account_id, direction, description, counterpart_account_id)
+      VALUES (${ownerId}, ${memory.accountId}, ${memory.direction}, ${memory.description},
+              ${memory.counterpartId})
+      ON CONFLICT (owner_id, account_id, direction, description)
+      DO UPDATE SET counterpart_account_id = EXCLUDED.counterpart_account_id, created_at = now()
+    `
+  })
+
+/** Forgets an answer, if it is the one held. */
+export const forgetRememberedTransfer = (ownerId: OwnerId, memory: RememberedTransfer) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient
+    yield* sql`
+      DELETE FROM transfer_memory
+      WHERE owner_id = ${ownerId} AND account_id = ${memory.accountId}
+        AND direction = ${memory.direction} AND description = ${memory.description}
+        AND counterpart_account_id = ${memory.counterpartId}
+    `
+  })
+
+/** The lines the Owner said are not the Transfer suggested for them. */
+export const listDismissedSuggestions = (ownerId: OwnerId) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient
+    const rows = yield* sql<{ id: string }>`
+      SELECT transaction_id AS id FROM dismissed_transfer_suggestion WHERE owner_id = ${ownerId}
+    `
+    return new Set(rows.map((row) => row.id))
+  })
+
 /** The other leg of the Transfer a Transaction is in, or `null`. */
 export const transferCounterpart = (ownerId: OwnerId, transactionId: string) =>
   Effect.gen(function* () {
@@ -59,8 +122,8 @@ export const moveTransfer = (ownerId: OwnerId, from: string, to: string) =>
 
 /**
  * Carries what was decided about one Transaction, other than its own Transfer,
- * over to another standing for the same movement: rejected pairs, and the
- * confirmed Matches remembering it as a counterpart. Run before `from` is deleted.
+ * over to another standing for the same movement: rejected pairs, a dismissed
+ * suggestion, and the confirmed Matches remembering it as a counterpart. Run before `from` is deleted.
  */
 export const carryTransferDecisions = (ownerId: OwnerId, from: string, to: string) =>
   Effect.gen(function* () {
@@ -72,6 +135,12 @@ export const carryTransferDecisions = (ownerId: OwnerId, from: string, to: strin
              CASE WHEN inflow_id = ${from} THEN ${to}::uuid ELSE inflow_id END
       FROM rejected_transfer
       WHERE owner_id = ${ownerId} AND ${from} IN (outflow_id, inflow_id)
+      ON CONFLICT DO NOTHING
+    `
+    yield* sql`
+      INSERT INTO dismissed_transfer_suggestion (owner_id, transaction_id)
+      SELECT owner_id, ${to}::uuid FROM dismissed_transfer_suggestion
+      WHERE owner_id = ${ownerId} AND transaction_id = ${from}
       ON CONFLICT DO NOTHING
     `
     yield* sql`

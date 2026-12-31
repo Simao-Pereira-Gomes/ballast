@@ -7,7 +7,9 @@ import {
   TransactionId,
   canTransfer,
   decodeTransferWindowDays,
+  rememberTransfer,
   defaultTransferWindowDays,
+  suggestRememberedTransfers,
   suggestTransfers,
   withoutTransfers,
 } from "../src/index.ts"
@@ -141,5 +143,41 @@ describe("decodeTransferWindowDays", () => {
     for (const days of [0, 15, 2.5, "3"]) {
       expect(Result.isFailure(decodeTransferWindowDays(days))).toBe(true)
     }
+  })
+})
+
+describe("suggestRememberedTransfers", () => {
+  const described = (n: number, description: string, cents = -5000n, accountId = current) => ({
+    ...line(n, "2026-10-01", cents, accountId),
+    description,
+  })
+  const marked = described(1, "Trf. MB WAY para Corretora 0042")
+  const memory = rememberTransfer(marked, savings)
+
+  const suggestedFor = (other: Transaction) =>
+    suggestRememberedTransfers([other], [memory]).map((s) => [s.transactionId, s.counterpartId])
+
+  it("suggests the same Account for a line that differs only in trailing reference numbers", () => {
+    expect(suggestedFor(described(2, "trf. mb way para  CORRETORA 9981-22", -700n))).toEqual([
+      [id(2), savings],
+    ])
+  })
+
+  it("keeps the bank's opening words, so another kind of line to the same name is not one", () => {
+    expect(suggestedFor(described(2, "Compra Corretora 0042"))).toEqual([])
+    expect(suggestedFor(described(2, "Corretora"))).toEqual([])
+  })
+
+  it("is only for lines of the same Account and the same direction", () => {
+    expect(suggestedFor(described(2, marked.description, -5000n, card))).toEqual([])
+    expect(suggestedFor(described(2, marked.description, 5000n))).toEqual([])
+  })
+
+  it("takes the latest answer when a description was marked more than once", () => {
+    const later = rememberTransfer(marked, card)
+
+    expect(suggestRememberedTransfers([described(2, marked.description)], [later, memory])).toEqual(
+      [{ transactionId: id(2), counterpartId: card }],
+    )
   })
 })
