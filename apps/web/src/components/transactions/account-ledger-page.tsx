@@ -1,4 +1,4 @@
-import { directionOf, isRefund } from "@ballast/core"
+import { directionOf, isRefund, resolveEssential } from "@ballast/core"
 import type {
   AccountSummary,
   BalanceDiscrepancy,
@@ -38,11 +38,13 @@ import { Button } from "@/components/ui/button.tsx"
 import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { accountFigures } from "@/ui/account-figures.ts"
+import type { LineTransfer } from "@/server/functions/transfers.ts"
 import { categoryPath } from "@/ui/category-names.ts"
 import { transactionTerms } from "@/ui/transaction-terms.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
 import { CategoryPicker } from "./category-picker.tsx"
 import { TransactionDialog } from "./transaction-dialog.tsx"
+import { TransferLinkDialog } from "./transfer-link-dialog.tsx"
 import type {
   DeleteOutcome,
   TransactionDialogMode,
@@ -66,10 +68,14 @@ export function AccountLedgerPage({
   holdings,
   imports,
   discrepancies,
+  transfers,
+  onLinkTransfer,
+  onUnlinkTransfer,
   onAdd,
   onEdit,
   onDelete,
   onCategorise,
+  onSetEssential,
   onImport,
   onUndoImport,
   onAddHolding,
@@ -85,6 +91,9 @@ export function AccountLedgerPage({
   holdings: readonly Holding[]
   imports: readonly Import[]
   discrepancies: readonly BalanceDiscrepancy[]
+  transfers: readonly LineTransfer[]
+  onLinkTransfer: (transaction: Transaction, otherId: string) => Promise<{ readonly ok: boolean }>
+  onUnlinkTransfer: (transaction: Transaction) => Promise<{ readonly ok: boolean }>
   onAddHolding: (details: HoldingFormDetails) => Promise<HoldingOutcome>
   onChangeHolding: (holding: Holding, details: HoldingFormDetails) => Promise<HoldingOutcome>
   onRemoveHolding: (holding: Holding) => Promise<RemoveOutcome>
@@ -94,6 +103,10 @@ export function AccountLedgerPage({
   onCategorise: (
     transaction: Transaction,
     categoryId: CategoryId | null,
+  ) => Promise<{ readonly ok: boolean }>
+  onSetEssential: (
+    transaction: Transaction,
+    essential: boolean | null,
   ) => Promise<{ readonly ok: boolean }>
   onImport: (file: File) => Promise<ImportOutcome>
   onUndoImport: (imported: Import) => Promise<UndoOutcome>
@@ -111,7 +124,11 @@ export function AccountLedgerPage({
   const [alreadyGone, setAlreadyGone] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [categorising, setCategorising] = useState<Transaction>()
-  const [notSaved, setNotSaved] = useState(false)
+  const [notSaved, setNotSaved] = useState<"category" | "essential">()
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [linking, setLinking] = useState<Transaction>()
+  const [transferGone, setTransferGone] = useState(false)
+  const transferOf = new Map(transfers.map((transfer) => [transfer.transactionId, transfer]))
   const opener = useRef<HTMLElement | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -292,9 +309,14 @@ export function AccountLedgerPage({
               {m.transaction_already_deleted()}
             </p>
           )}
-          {notSaved && (
+          {transferGone && (
             <p className="mb-4 rounded-2xl bg-secondary px-5 py-3 text-sm text-secondary-foreground">
-              {m.category_not_saved()}
+              {m.transfer_gone()}
+            </p>
+          )}
+          {notSaved !== undefined && (
+            <p className="mb-4 rounded-2xl bg-secondary px-5 py-3 text-sm text-secondary-foreground">
+              {notSaved === "category" ? m.category_not_saved() : m.essential_not_saved()}
             </p>
           )}
         </output>
@@ -321,9 +343,23 @@ export function AccountLedgerPage({
                 <TransactionRow
                   transaction={transaction}
                   categories={categories}
+                  transfer={transferOf.get(transaction.id)}
+                  onLink={() => {
+                    rememberOpener()
+                    setTransferGone(false)
+                    setLinking(transaction)
+                    setLinkOpen(true)
+                  }}
+                  onUnlink={async () => {
+                    setTransferGone(false)
+                    // The button goes with the Transfer, so focus moves to the page title.
+                    const outcome = await onUnlinkTransfer(transaction)
+                    setTransferGone(!outcome.ok)
+                    heading.current?.focus()
+                  }}
                   onCategorise={() => {
                     rememberOpener()
-                    setNotSaved(false)
+                    setNotSaved(undefined)
                     setCategorising(transaction)
                     setPickerOpen(true)
                   }}
@@ -350,12 +386,30 @@ export function AccountLedgerPage({
 
       <CategoryPicker
         open={pickerOpen}
-        transaction={categorising}
+        // The latest copy, so a change made while the picker is open shows in it.
+        transaction={transactions.find((t) => t.id === categorising?.id) ?? categorising}
         categories={categories}
         onOpenChange={setPickerOpen}
         onChoose={async (transaction, categoryId) => {
           const outcome = await onCategorise(transaction, categoryId)
-          setNotSaved(!outcome.ok)
+          setNotSaved(outcome.ok ? undefined : "category")
+        }}
+        onSetEssential={async (transaction, essential) => {
+          const outcome = await onSetEssential(transaction, essential)
+          setNotSaved(outcome.ok ? undefined : "essential")
+          return outcome
+        }}
+        onCloseAutoFocus={onCloseAutoFocus}
+      />
+
+      <TransferLinkDialog
+        open={linkOpen}
+        transaction={linking}
+        candidates={linking === undefined ? [] : (transferOf.get(linking.id)?.candidates ?? [])}
+        onOpenChange={setLinkOpen}
+        onChoose={async (transaction, otherId) => {
+          const outcome = await onLinkTransfer(transaction, otherId)
+          setTransferGone(!outcome.ok)
         }}
         onCloseAutoFocus={onCloseAutoFocus}
       />
@@ -393,23 +447,49 @@ export function AccountLedgerPage({
   )
 }
 
+const transferActionClass =
+  "rounded-full px-3 py-1 text-xs font-medium text-primary outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2"
+
 /**
  * A Transaction line, marked manual or imported, that opens the Transaction,
- * with its Category below as a separate control.
+ * with its Category below as a separate control. A line in a Transfer says so
+ * and can undo it; one that another Account's line balances can be linked.
  */
 function TransactionRow({
   transaction,
   categories,
+  transfer,
   onOpen,
   onCategorise,
+  onLink,
+  onUnlink,
 }: Readonly<{
   transaction: Transaction
   categories: readonly Category[]
+  transfer: LineTransfer | undefined
+  onLink: () => void
+  onUnlink: () => Promise<void>
   onOpen: () => void
   onCategorise: () => void
 }>) {
   const category = categories.find((c) => c.id === transaction.categoryId)
+  const { essential, overridden } = resolveEssential(transaction, category ?? null)
+  let flag: string | undefined
+  if (essential !== null) {
+    flag = essential ? m.category_essential() : m.category_not_essential()
+    if (overridden) flag = m.essential_overridden({ flag })
+  }
   const descriptionId = `transaction-${transaction.id}-description`
+  const counterpart = transfer?.counterpart ?? null
+  const [unlinking, setUnlinking] = useState(false)
+  const unlink = async () => {
+    setUnlinking(true)
+    try {
+      await onUnlink()
+    } finally {
+      setUnlinking(false)
+    }
+  }
   return (
     <>
       <button
@@ -426,7 +506,12 @@ function TransactionRow({
             <span className="rounded-full bg-secondary px-2 text-xs leading-5 font-medium text-secondary-foreground">
               {transaction.source === "manual" ? m.source_manual() : m.source_import()}
             </span>
-            {isRefund(transaction, category) && (
+            {counterpart !== null && (
+              <span className="rounded-full bg-primary/10 px-2 text-xs leading-5 font-medium text-primary">
+                {m.transfer_badge()}
+              </span>
+            )}
+            {counterpart === null && isRefund(transaction, category) && (
               <span className="rounded-full bg-primary/10 px-2 text-xs leading-5 font-medium text-primary">
                 {m.transaction_refund()}
               </span>
@@ -445,28 +530,58 @@ function TransactionRow({
           {formatMoney(transaction.amount)}
         </p>
       </button>
-      <div className="flex px-5 pb-3">
-        <button
-          type="button"
-          aria-describedby={descriptionId}
-          onClick={onCategorise}
-          className={cn(
-            "max-w-full truncate rounded-full px-3 py-1 text-xs font-medium outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2",
-            category === undefined
-              ? "border border-dashed border-border text-muted-foreground"
-              : "bg-secondary text-secondary-foreground",
-          )}
-        >
-          {category === undefined ? (
-            m.category_add()
-          ) : (
-            <>
-              {categoryPath(categories, category.id)}
-              {category.essential !== null &&
-                ` · ${category.essential ? m.category_essential() : m.category_not_essential()}`}
-            </>
-          )}
-        </button>
+      <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
+        {/* A Transfer is neither Revenue nor Expense, so its line isn't asked for a Category. */}
+        {(counterpart === null || category !== undefined) && (
+          <button
+            type="button"
+            aria-describedby={descriptionId}
+            onClick={onCategorise}
+            className={cn(
+              "max-w-full rounded-2xl px-3 py-1 text-left text-xs font-medium outline-ring hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2",
+              category === undefined
+                ? "border border-dashed border-border text-muted-foreground"
+                : "bg-secondary text-secondary-foreground",
+            )}
+          >
+            {category === undefined ? (
+              m.category_add()
+            ) : (
+              <>
+                {categoryPath(categories, category.id)}
+                {flag !== undefined && ` · ${flag}`}
+              </>
+            )}
+          </button>
+        )}
+        {counterpart !== null && (
+          <>
+            <span className="text-xs text-muted-foreground">
+              {counterpart.direction === "inflow"
+                ? m.transfer_to({ account: counterpart.accountName })
+                : m.transfer_from({ account: counterpart.accountName })}
+            </span>
+            <button
+              type="button"
+              disabled={unlinking}
+              aria-describedby={descriptionId}
+              onClick={() => void unlink()}
+              className={transferActionClass}
+            >
+              {m.transfer_undo()}
+            </button>
+          </>
+        )}
+        {transfer !== undefined && transfer.candidates.length > 0 && (
+          <button
+            type="button"
+            aria-describedby={descriptionId}
+            onClick={onLink}
+            className={transferActionClass}
+          >
+            {m.transfer_link()}
+          </button>
+        )}
       </div>
     </>
   )

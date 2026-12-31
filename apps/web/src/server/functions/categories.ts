@@ -8,6 +8,7 @@ import {
   categorySettingsOfCurrentOwner,
   changeCategoryForCurrentOwner,
   removeCategoryForCurrentOwner,
+  setEssentialOverrideForCurrentOwner,
 } from "../categories.ts"
 import { runAction, runQuery } from "../runtime.ts"
 
@@ -18,6 +19,16 @@ export const setCategory = createServerFn({ method: "POST" })
     ),
   )
   .handler(({ data }) => runAction(categoriseForCurrentOwner(data.transactionId, data.categoryId)))
+
+export const setEssential = createServerFn({ method: "POST" })
+  .validator(
+    Schema.toStandardSchemaV1(
+      Schema.Struct({ transactionId: Schema.String, essential: Schema.NullOr(Schema.Boolean) }),
+    ),
+  )
+  .handler(({ data }) =>
+    runAction(setEssentialOverrideForCurrentOwner(data.transactionId, data.essential)),
+  )
 
 export const setCategories = createServerFn({ method: "POST" })
   .validator(

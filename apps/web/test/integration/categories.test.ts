@@ -1,11 +1,16 @@
-import { CategoryUnavailable, OwnerId, TransactionNotFound } from "@ballast/core"
+import {
+  CategoryUnavailable,
+  EssentialUnavailable,
+  OwnerId,
+  TransactionNotFound,
+} from "@ballast/core"
 import type { Category, StarterCategoryKey } from "@ballast/core"
 import { layer } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { expect } from "vitest"
 import { createAccount } from "../../src/server/accounts.ts"
-import { categorise, listCategories } from "../../src/server/categories.ts"
+import { categorise, listCategories, setEssentialOverride } from "../../src/server/categories.ts"
 import { createOwner } from "../../src/server/owners.ts"
 import { ensureStarterCategories } from "../../src/server/starter-categories.ts"
 import {
@@ -43,7 +48,71 @@ const setUp = (direction: "inflow" | "outflow" = "outflow") =>
 const categoryOfOnly = (owner: OwnerId, accountId: Parameters<typeof listTransactions>[1]) =>
   listTransactions(owner, accountId).pipe(Effect.map(([t]) => t?.categoryId))
 
+const overrideOfOnly = (owner: OwnerId, accountId: Parameters<typeof listTransactions>[1]) =>
+  listTransactions(owner, accountId).pipe(Effect.map(([t]) => t?.essentialOverride))
+
 layer(TestDatabase)("Categories", (it) => {
+  it.effect("overrides one Transaction's Essential flag, and goes back to the default", () =>
+    Effect.gen(function* () {
+      const { owner, account, transaction } = yield* setUp()
+
+      yield* setEssentialOverride(owner, transaction.id, true)
+      expect(yield* overrideOfOnly(owner, account.id)).toBe(true)
+
+      yield* setEssentialOverride(owner, transaction.id, false)
+      expect(yield* overrideOfOnly(owner, account.id)).toBe(false)
+
+      yield* setEssentialOverride(owner, transaction.id, null)
+      expect(yield* overrideOfOnly(owner, account.id)).toBeNull()
+    }),
+  )
+
+  it.effect("keeps the override through a Category change and a turn into Revenue", () =>
+    Effect.gen(function* () {
+      const { owner, account, transaction, categories } = yield* setUp()
+      yield* categorise(owner, transaction.id, find(categories, "groceries").id)
+      yield* setEssentialOverride(owner, transaction.id, false)
+
+      yield* categorise(owner, transaction.id, find(categories, "restaurants").id)
+      yield* categorise(owner, transaction.id, null)
+      yield* editManualTransaction(owner, transaction.id, entry("inflow"))
+      yield* categorise(owner, transaction.id, find(categories, "salary").id)
+
+      expect(yield* overrideOfOnly(owner, account.id)).toBe(false)
+    }),
+  )
+
+  it.effect("refuses an override on money in that isn't a Refund, but lets it be cleared", () =>
+    Effect.gen(function* () {
+      const { owner, account, transaction, categories } = yield* setUp("inflow")
+      const refused = () => Effect.flip(setEssentialOverride(owner, transaction.id, true))
+
+      expect(yield* refused()).toBeInstanceOf(EssentialUnavailable)
+      yield* categorise(owner, transaction.id, find(categories, "salary").id)
+      expect(yield* refused()).toBeInstanceOf(EssentialUnavailable)
+
+      yield* categorise(owner, transaction.id, find(categories, "groceries").id)
+      yield* setEssentialOverride(owner, transaction.id, true)
+      yield* categorise(owner, transaction.id, find(categories, "salary").id)
+      yield* setEssentialOverride(owner, transaction.id, null)
+      expect(yield* overrideOfOnly(owner, account.id)).toBeNull()
+    }),
+  )
+
+  it.effect("keeps one Owner from overriding another's Transaction", () =>
+    Effect.gen(function* () {
+      const mine = yield* setUp()
+      const theirs = yield* setUp()
+
+      const error = yield* Effect.flip(
+        setEssentialOverride(theirs.owner, mine.transaction.id, true),
+      )
+
+      expect(error).toBeInstanceOf(TransactionNotFound)
+      expect(yield* overrideOfOnly(mine.owner, mine.account.id)).toBeNull()
+    }),
+  )
+
   it.effect("gives a new Owner the starter hierarchy with its Essential defaults", () =>
     Effect.gen(function* () {
       const owner = yield* createOwner

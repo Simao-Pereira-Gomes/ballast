@@ -6,14 +6,22 @@ import { listCategories } from "./categories.ts"
 import { listMatchSuggestions } from "./matches.ts"
 import { CurrentOwner } from "./owners.ts"
 import { columns, decodeRows } from "./transactions.ts"
+import { listTransferSuggestions, listTransfers } from "./transfers.ts"
 
-/** One thing waiting for the Owner. Slice 2 adds more kinds (Transfer pairs, Recurring Items). */
+/** One thing waiting for the Owner. Recurring Items come later. */
 export type ReviewItem =
   | {
       readonly kind: "match"
       readonly accountId: string
       readonly manual: Transaction
       readonly imported: Transaction
+      readonly daysApart: number
+    }
+  | {
+      readonly kind: "transfer"
+      readonly accountId: string
+      readonly outflow: Transaction
+      readonly inflow: Transaction
       readonly daysApart: number
     }
   | {
@@ -41,9 +49,9 @@ const listUncategorised = (ownerId: OwnerId) =>
   })
 
 /**
- * Everything awaiting the Owner: suggested Matches, then uncategorised lines.
- * A line in a suggested Match is waiting on that decision, so it isn't listed
- * as uncategorised too.
+ * Everything awaiting the Owner: suggested Matches, suggested Transfers, then
+ * uncategorised lines. A line in a suggestion is waiting on that decision, so
+ * it isn't listed as uncategorised too; a Transfer's lines need no Category.
  */
 export const listReviewItems = (ownerId: OwnerId) =>
   Effect.gen(function* () {
@@ -54,17 +62,30 @@ export const listReviewItems = (ownerId: OwnerId) =>
       imported: s.imported,
       daysApart: s.daysApart,
     }))
-    const matched = new Set(
-      matches.flatMap((item) => (item.kind === "match" ? [item.manual.id, item.imported.id] : [])),
-    )
+    const transfers = (yield* listTransferSuggestions(ownerId)).map((s): ReviewItem => ({
+      kind: "transfer",
+      accountId: s.outflow.accountId,
+      outflow: s.outflow,
+      inflow: s.inflow,
+      daysApart: s.daysApart,
+    }))
+    const spokenFor = new Set([
+      ...matches.flatMap((item) =>
+        item.kind === "match" ? [item.manual.id, item.imported.id] : [],
+      ),
+      ...transfers.flatMap((item) =>
+        item.kind === "transfer" ? [item.outflow.id, item.inflow.id] : [],
+      ),
+      ...(yield* listTransfers(ownerId)).flatMap((t) => [t.outflowId, t.inflowId]),
+    ])
     const uncategorised = (yield* listUncategorised(ownerId))
-      .filter((transaction) => !matched.has(transaction.id))
+      .filter((transaction) => !spokenFor.has(transaction.id))
       .map((transaction): ReviewItem => ({
         kind: "uncategorised",
         accountId: transaction.accountId,
         transaction,
       }))
-    return [...matches, ...uncategorised]
+    return [...matches, ...transfers, ...uncategorised]
   })
 
 /** How many items wait in the Review Queue, for the navigation badge. */
