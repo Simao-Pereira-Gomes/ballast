@@ -42,48 +42,73 @@ export const listCategories = (ownerId: OwnerId) =>
   })
 
 /**
- * Sets one Transaction's Category, or clears it with `null`. Fails with
- * `TransactionNotFound` when the Transaction isn't the Owner's, and with
- * `CategoryUnavailable` when the Category isn't theirs or doesn't fit the
- * Transaction's direction.
+ * Gives several Transactions one Category, or clears it with `null`, all or
+ * none. Fails with `TransactionNotFound` when one of them isn't the Owner's,
+ * and with `CategoryUnavailable` when the Category isn't theirs or doesn't fit
+ * the direction of every one.
  */
-export const categorise = (ownerId: OwnerId, transactionId: string, categoryId: string | null) =>
+export const categoriseMany = (
+  ownerId: OwnerId,
+  transactionIds: readonly string[],
+  categoryId: string | null,
+) =>
   Effect.gen(function* () {
-    const id = yield* asTransactionId(transactionId)
+    const ids = yield* Effect.forEach([...new Set(transactionIds)], asTransactionId)
     const sql = yield* SqlClient
     const unavailable = new CategoryUnavailable({ categoryId: categoryId ?? "" })
     const chosen = Schema.decodeUnknownOption(Schema.NullOr(CategoryId))(categoryId)
     if (Option.isNone(chosen)) return yield* unavailable
+    if (ids.length === 0) return yield* Effect.void
 
     return yield* sql
       .withTransaction(
         Effect.gen(function* () {
-          const [transaction] = yield* sql<{ amountCents: string }>`
-            SELECT amount_cents::text AS "amountCents" FROM transaction
-            WHERE owner_id = ${ownerId} AND id = ${id}
+          const locked = yield* sql<{ id: string; amountCents: string }>`
+            SELECT id, amount_cents::text AS "amountCents" FROM transaction
+            WHERE owner_id = ${ownerId} AND id IN ${sql.in(ids)}
+            ORDER BY id
             FOR UPDATE
           `
-          if (transaction === undefined) return yield* new TransactionNotFound({ transactionId })
+          const found = new Set(locked.map((row) => row.id))
+          const missing = ids.find((id) => !found.has(id))
+          if (missing !== undefined) {
+            return yield* new TransactionNotFound({ transactionId: missing })
+          }
           if (chosen.value !== null) {
             const category = (yield* listCategories(ownerId)).find((c) => c.id === chosen.value)
-            const amount = Money.eur(BigInt(transaction.amountCents))
-            if (category === undefined || !fitsDirection(category.kind, amount)) {
-              return yield* unavailable
-            }
+            const fitsAll =
+              category !== undefined &&
+              locked.every((row) =>
+                fitsDirection(category.kind, Money.eur(BigInt(row.amountCents))),
+              )
+            if (!fitsAll) return yield* unavailable
           }
           return yield* sql`
             UPDATE transaction
             SET category_id = ${chosen.value}, category_source = 'manual',
                 category_rule_id = NULL, updated_at = now()
-            WHERE owner_id = ${ownerId} AND id = ${id}
+            WHERE owner_id = ${ownerId} AND id IN ${sql.in(ids)}
           `
         }),
       )
       .pipe(Effect.catchTag("SqlError", Effect.die), Effect.asVoid)
   })
 
+/** Sets one Transaction's Category, or clears it: `categoriseMany` for a single line. */
+export const categorise = (ownerId: OwnerId, transactionId: string, categoryId: string | null) =>
+  categoriseMany(ownerId, [transactionId], categoryId)
+
 export const categoriseForCurrentOwner = (transactionId: string, categoryId: string | null) =>
   Effect.gen(function* () {
     const owner = yield* CurrentOwner
     yield* categorise(owner.id, transactionId, categoryId)
+  })
+
+export const categoriseManyForCurrentOwner = (
+  transactionIds: readonly string[],
+  categoryId: string | null,
+) =>
+  Effect.gen(function* () {
+    const owner = yield* CurrentOwner
+    yield* categoriseMany(owner.id, transactionIds, categoryId)
   })

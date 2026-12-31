@@ -1,10 +1,12 @@
 import { Inbox } from "lucide-react"
-import { useState } from "react"
+import type { Category, CategoryId } from "@ballast/core"
+import { useRef, useState } from "react"
 import { CompactEmpty } from "@/components/shell/compact-empty.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { m } from "@/paraglide/messages.js"
 import type { ReviewItem } from "@/server/functions/review.ts"
 import { formatDay, formatMoney } from "@/ui/format.ts"
+import { UncategorisedLines } from "./uncategorised-lines.tsx"
 
 /** What deciding a suggestion can come back with: it worked, or it was no longer there. */
 export type DecisionOutcome =
@@ -16,25 +18,34 @@ interface Pair {
 }
 
 /**
- * The Review Queue: everything awaiting the Owner's confirmation. For now
- * that is suggested Matches, grouped by Account, each showing the Owner's
- * entry beside the bank's line with Confirm and Reject.
+ * The Review Queue: everything awaiting the Owner, one section per kind of
+ * item. Suggested Matches are grouped by Account, each showing the Owner's
+ * entry beside the bank's line with Confirm and Reject; uncategorised lines
+ * follow.
  */
 export function ReviewPage({
   items,
   accounts,
+  categories,
+  onCategorise,
   onConfirm,
   onReject,
 }: Readonly<{
   items: readonly ReviewItem[]
   accounts: readonly { id: string; name: string }[]
+  categories: readonly Category[]
+  onCategorise: (
+    transactionIds: readonly string[],
+    categoryId: CategoryId | null,
+  ) => Promise<{ readonly ok: boolean }>
   onConfirm: (pair: Pair) => Promise<DecisionOutcome>
   onReject: (pair: Pair) => Promise<DecisionOutcome>
 }>) {
   const [busy, setBusy] = useState<string | undefined>()
   const [gone, setGone] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  async function decide(item: ReviewItem, action: (pair: Pair) => Promise<DecisionOutcome>) {
+  async function decide(item: MatchItem, action: (pair: Pair) => Promise<DecisionOutcome>) {
     setBusy(`${item.manual.id}:${item.imported.id}`)
     setGone(false)
     try {
@@ -45,13 +56,17 @@ export function ReviewPage({
     }
   }
 
+  const matches = items.filter((item) => item.kind === "match")
+  const uncategorised = items.filter((item) => item.kind === "uncategorised")
   const groups = accounts
-    .map((account) => ({ account, items: items.filter((item) => item.accountId === account.id) }))
+    .map((account) => ({ account, items: matches.filter((item) => item.accountId === account.id) }))
     .filter((group) => group.items.length > 0)
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 pt-6 pb-28 md:pt-10">
-      <h1 className="text-2xl font-black tracking-tight">{m.review_title()}</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-black tracking-tight outline-none">
+        {m.review_title()}
+      </h1>
       {gone && (
         <p
           role="alert"
@@ -60,7 +75,7 @@ export function ReviewPage({
           {m.review_match_gone()}
         </p>
       )}
-      {groups.length === 0 ? (
+      {items.length === 0 ? (
         <div className="mt-6">
           <CompactEmpty
             icon={<Inbox className="size-5" aria-hidden />}
@@ -70,7 +85,9 @@ export function ReviewPage({
         </div>
       ) : (
         <>
-          <p className="mt-2 text-sm text-muted-foreground">{m.review_matches_intro()}</p>
+          {groups.length > 0 && (
+            <p className="mt-2 text-sm text-muted-foreground">{m.review_matches_intro()}</p>
+          )}
           {groups.map(({ account, items: groupItems }) => (
             <section key={account.id} className="mt-8" aria-labelledby={`review-${account.id}`}>
               <h2 id={`review-${account.id}`} className="text-lg font-semibold">
@@ -119,11 +136,22 @@ export function ReviewPage({
               </ul>
             </section>
           ))}
+          {uncategorised.length > 0 && (
+            <UncategorisedLines
+              lines={uncategorised.map((item) => item.transaction)}
+              accounts={accounts}
+              categories={categories}
+              onCategorise={onCategorise}
+              focusAfter={heading}
+            />
+          )}
         </>
       )}
     </main>
   )
 }
+
+type MatchItem = Extract<ReviewItem, { kind: "match" }>
 
 function daysApart(days: number): string {
   if (days === 0) return m.review_match_same_day()
