@@ -436,5 +436,11 @@
   "transfer_account_description": "Escolha a Conta do outro lado de “{description}”, {amount}. O Ballast acrescenta lá o movimento oposto e liga os dois como transferência interna.",
   "transfer_account_field": "Outra Conta",
   "transfer_account_choose": "Escolha uma Conta",
-  "transfer_account_new": "Abrir uma conta nova"
+  "transfer_account_new": "Abrir uma conta nova",
+  "reports_breakdown_title": "Despesa por Categoria",
+  "reports_from": "De",
+  "reports_to": "Até",
+  "reports_same_month": "O mesmo mês",
+  "reports_uncategorised": "Sem Categoria",
+  "reports_no_expenses": "Sem Despesa neste período."
 }
