@@ -15,6 +15,11 @@ export type EmploymentType = typeof EmploymentType.Type
 
 export const employmentTypes: readonly EmploymentType[] = EmploymentType.literals
 
+/** Above this, a count of people is a typo. */
+export const maxPeople = 99
+/** The most months the Owner can add to, or take from, the reserve months. */
+export const maxAdjustmentMonths = 12
+
 /** The Owner's circumstances that affect the advice. */
 export interface FinancialProfile {
   readonly birthDate: Temporal.PlainDate
@@ -58,9 +63,6 @@ export class InvalidFinancialProfile extends Data.TaggedError("InvalidFinancialP
 const minimumAge = 18
 /** Anyone born before this is a typo. */
 const earliestBirthDate = Temporal.PlainDate.from("1900-01-01")
-/** Above this, a count of people is a typo. */
-const maxPeople = 99
-const maxAdjustmentMonths = 12
 /** A thousand million euros a month: above this it's a typo, and soon too big to store. */
 const maxEstimateCents = 100_000_000_000n
 

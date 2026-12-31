@@ -503,5 +503,8 @@
   "problem_count_required": "Enter a number, 0 if none",
   "problem_count_invalid": "Use a whole number from 0 to 99",
   "problem_adjustment_invalid": "Use a whole number from -12 to 12",
-  "problem_total_below_essential": "This can’t be less than your Essential Expenses"
+  "problem_total_below_essential": "This can’t be less than your Essential Expenses",
+  "stepper_decrease": "Decrease: {field}",
+  "stepper_increase": "Increase: {field}",
+  "profile_employment_choose": "Choose…"
 }

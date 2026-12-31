@@ -1,4 +1,4 @@
-import { employmentTypes } from "@ballast/core"
+import { employmentTypes, maxAdjustmentMonths, maxPeople } from "@ballast/core"
 import type {
   BaselineEstimate,
   EmploymentType,
@@ -6,7 +6,7 @@ import type {
   FinancialProfileProblem,
 } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, ChevronDown } from "lucide-react"
 import { useRef, useState } from "react"
 import type { ComponentProps, SubmitEvent } from "react"
 import { Button } from "@/components/ui/button.tsx"
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils.ts"
 import { m } from "@/paraglide/messages.js"
 import { financialProfileProblemMessage } from "@/ui/financial-profile-problems.ts"
 import { amountForInput } from "@/ui/format.ts"
+import { StepperField } from "./stepper-field.tsx"
 
 /** What the form submits, as typed. The core checks it. */
 export interface FinancialProfileDetails {
@@ -48,12 +49,6 @@ const employmentLabel: Record<EmploymentType, () => string> = {
 }
 
 const fieldClassName = "h-12 rounded-2xl bg-secondary px-4 text-base md:text-base dark:bg-secondary"
-
-const choiceClassName = cn(
-  "relative flex cursor-pointer items-center rounded-2xl border-2 border-transparent bg-secondary p-3 font-medium transition-colors",
-  "has-checked:border-primary has-checked:bg-primary/10",
-  "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
-)
 
 const problemId = (field: Field) => `profile-${field}-problem`
 
@@ -104,6 +99,15 @@ function TextField({
   )
 }
 
+/** Drops whatever can't be part of an amount as it's typed or pasted, keeping the caret in place. */
+const keepAmountCharacters = ({ currentTarget: input }: { currentTarget: HTMLInputElement }) => {
+  const kept = input.value.replace(/[^\d.,]/g, "")
+  if (kept === input.value) return
+  const caret = (input.selectionStart ?? 0) - (input.value.length - kept.length)
+  input.value = kept
+  input.setSelectionRange(caret, caret)
+}
+
 const textField = (fields: FormData, name: Field): string => {
   const value = fields.get(name)
   return typeof value === "string" ? value : ""
@@ -145,7 +149,7 @@ export function FinancialProfilePage({
       // Take the Owner to the first thing to fix; problems come in the form's order.
       const first = outcome.problems[0]?.field
       if (first !== undefined) {
-        form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus()
+        form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
       }
     } finally {
       setSaving(false)
@@ -178,49 +182,60 @@ export function FinancialProfilePage({
           defaultValue={profile?.birthDate.toString() ?? ""}
         />
 
-        <fieldset
-          aria-describedby={problemFor("employmentType") && problemId("employmentType")}
-          className="space-y-2"
-        >
-          <legend className="text-sm font-medium">{m.profile_employment_type()}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {employmentTypes.map((choice) => (
-              <label key={choice} className={choiceClassName}>
-                <input
-                  type="radio"
-                  name="employmentType"
-                  value={choice}
-                  defaultChecked={profile?.employmentType === choice}
-                  className="absolute inset-0 cursor-pointer appearance-none rounded-2xl opacity-0"
-                />
-                {employmentLabel[choice]()}
-              </label>
-            ))}
+        <div className="space-y-2">
+          <Label htmlFor="profile-employmentType">{m.profile_employment_type()}</Label>
+          <div className="relative">
+            <select
+              id="profile-employmentType"
+              name="employmentType"
+              defaultValue={profile?.employmentType ?? ""}
+              aria-invalid={problemFor("employmentType") !== undefined}
+              aria-describedby={problemFor("employmentType") && problemId("employmentType")}
+              className={cn(
+                fieldClassName,
+                "w-full appearance-none border border-input pr-12 outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-invalid:border-destructive",
+              )}
+            >
+              <option value="" disabled>
+                {m.profile_employment_choose()}
+              </option>
+              {employmentTypes.map((choice) => (
+                <option key={choice} value={choice}>
+                  {employmentLabel[choice]()}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+            />
           </div>
           <Problem problem={problemFor("employmentType")} />
-        </fieldset>
+        </div>
 
-        <TextField
-          field="dependents"
+        <StepperField
+          name="dependents"
           label={m.profile_dependents()}
-          problem={problemFor("dependents")}
-          inputMode="numeric"
-          defaultValue={profile?.dependents ?? ""}
+          initial={profile?.dependents ?? 0}
+          min={0}
+          max={maxPeople}
         />
-        <TextField
-          field="householdIncomes"
+        {/* The count includes the Owner, so one is the likeliest start. */}
+        <StepperField
+          name="householdIncomes"
           label={m.profile_household_incomes()}
-          problem={problemFor("householdIncomes")}
-          inputMode="numeric"
-          defaultValue={profile?.householdIncomes ?? ""}
+          initial={profile?.householdIncomes ?? 1}
+          min={0}
+          max={maxPeople}
         />
-        {/* No numeric keypad: the phone ones have no minus sign. */}
-        <TextField
-          field="adjustmentMonths"
+        <StepperField
+          name="adjustmentMonths"
           label={m.profile_adjustment()}
           hint={m.profile_adjustment_hint()}
-          problem={problemFor("adjustmentMonths")}
-          defaultValue={profile?.adjustmentMonths ?? 0}
+          initial={profile?.adjustmentMonths ?? 0}
+          min={-maxAdjustmentMonths}
+          max={maxAdjustmentMonths}
+          signed
         />
 
         {needsEstimate && (
@@ -232,6 +247,7 @@ export function FinancialProfilePage({
               label={m.profile_estimate_essential()}
               problem={problemFor("essential")}
               inputMode="decimal"
+              onInput={keepAmountCharacters}
               defaultValue={estimate === null ? "" : amountForInput(estimate.essential)}
             />
             <TextField
@@ -239,6 +255,7 @@ export function FinancialProfilePage({
               label={m.profile_estimate_total()}
               problem={problemFor("total")}
               inputMode="decimal"
+              onInput={keepAmountCharacters}
               defaultValue={estimate === null ? "" : amountForInput(estimate.total)}
             />
           </fieldset>

@@ -503,5 +503,8 @@
   "problem_count_required": "Indique um número, 0 se não houver",
   "problem_count_invalid": "Use um número inteiro de 0 a 99",
   "problem_adjustment_invalid": "Use um número inteiro de -12 a 12",
-  "problem_total_below_essential": "Não pode ser inferior às Despesas essenciais"
+  "problem_total_below_essential": "Não pode ser inferior às Despesas essenciais",
+  "stepper_decrease": "Diminuir: {field}",
+  "stepper_increase": "Aumentar: {field}",
+  "profile_employment_choose": "Escolha…"
 }
