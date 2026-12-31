@@ -1,5 +1,4 @@
-import type { AccountSummary, HoldingsBreakdown, StockSlice } from "@ballast/core"
-import { defaultConcentrationLimit } from "@ballast/core"
+import type { AccountSummary, HoldingsBreakdown, Share, StockSlice } from "@ballast/core"
 import { Link } from "@tanstack/react-router"
 import { ChevronLeft, PieChart, TriangleAlert } from "lucide-react"
 import { RoleDot } from "@/components/accounts/role-dot.tsx"
@@ -16,10 +15,12 @@ import { HoldingsBreakdownView, ValuedBetween } from "./holdings-breakdown.tsx"
 export function InvestmentsPage({
   accounts,
   overall,
+  concentrationLimit,
   concentrated,
 }: Readonly<{
   accounts: readonly AccountSummary[]
   overall: HoldingsBreakdown
+  concentrationLimit: Share.Share
   concentrated: readonly StockSlice[]
 }>) {
   return (
@@ -69,7 +70,7 @@ export function InvestmentsPage({
                     {m.concentrated_stock({
                       name: stock.name,
                       share: formatShare(stock.share),
-                      limit: formatShare(defaultConcentrationLimit),
+                      limit: formatShare(concentrationLimit),
                     })}
                   </p>
                 ))}

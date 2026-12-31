@@ -1,4 +1,5 @@
 import { Data, Result, Schema, SchemaIssue } from "effect"
+import { formText } from "./input.ts"
 import * as InterestRate from "./interest-rate.ts"
 import { Currency, negate, subtract } from "./money.ts"
 import type { Money } from "./money.ts"
@@ -29,12 +30,20 @@ const NewAccountSchema = Schema.Struct({
 })
 
 /**
- * The terms that only make sense for some Roles: today, the optional
- * interest rate of a Liability, `null` on every other Role. An Investment's
- * Asset Mix comes from its Holdings instead (ADR 0007).
+ * The terms that only make sense for some Roles: today, a Liability's optional
+ * interest rate (`null` on every other Role), whether it is repaid in
+ * instalments and whether it is paid in full (both `false` on every other Role). An Investment's Asset Mix comes
+ * from its Holdings instead (ADR 0007).
  */
 export interface AccountTerms {
   readonly interestRate: InterestRate.InterestRate | null
+  /**
+   * A loan paid off by regular payments: each payment into it is an Essential
+   * Expense. Not for a card, whose purchases already count.
+   */
+  readonly repaidInInstalments: boolean
+  /** A card cleared every month: what it owes is never debt to pay down. */
+  readonly paidInFull: boolean
 }
 
 /** What the Owner may change about an Account after opening it. */
@@ -91,15 +100,10 @@ const toProblem = (field: string, code: string): AccountProblem => {
 const field = (input: unknown, key: string): unknown =>
   typeof input === "object" && input !== null ? Reflect.get(input, key) : undefined
 
-const text = (input: unknown, key: string): string => {
-  const value = field(input, key)
-  return typeof value === "string" ? value.trim() : ""
-}
-
 type Checked<A> = Result.Result<A, AccountProblem>
 
 const checkInterestRate = (input: unknown): Checked<InterestRate.InterestRate | null> => {
-  const rateText = text(input, "interestRate")
+  const rateText = formText(input, "interestRate")
   if (rateText === "") return Result.succeed(null)
   const rate = InterestRate.parse(rateText)
   return rate === undefined
@@ -110,6 +114,9 @@ const checkInterestRate = (input: unknown): Checked<InterestRate.InterestRate | 
 /** The terms the Role takes, from what was submitted. Terms for other Roles are dropped. */
 const checkTerms = (role: AccountRole | undefined, input: unknown) => ({
   interestRate: role === "liability" ? checkInterestRate(input) : Result.succeed(null),
+  // A ticked checkbox submits "on"; an unticked one submits nothing.
+  repaidInInstalments: role === "liability" && formText(input, "repaidInInstalments") === "on",
+  paidInFull: role === "liability" && formText(input, "paidInFull") === "on",
 })
 
 const decodeWith =
@@ -118,9 +125,17 @@ const decodeWith =
     const base = Schema.decodeUnknownResult(schema)(input, { errors: "all" })
     // An unknown Role has no terms to check; the Role problem is enough.
     const role = Schema.decodeUnknownOption(AccountRole)(field(input, "role"))
-    const { interestRate } = checkTerms(role._tag === "Some" ? role.value : undefined, input)
+    const { interestRate, repaidInInstalments, paidInFull } = checkTerms(
+      role._tag === "Some" ? role.value : undefined,
+      input,
+    )
     if (Result.isSuccess(base) && Result.isSuccess(interestRate)) {
-      return Result.succeed({ ...base.success, interestRate: interestRate.success })
+      return Result.succeed({
+        ...base.success,
+        interestRate: interestRate.success,
+        repaidInInstalments,
+        paidInFull,
+      })
     }
     const problems: AccountProblem[] = Result.isFailure(base)
       ? formatIssue(base.failure.issue).issues.map((issue) =>

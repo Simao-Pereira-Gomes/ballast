@@ -14,6 +14,8 @@ export type { AccountProblem } from "@ballast/core"
 /** The Role terms a form submits; the Accounts service checks them against the Role. */
 const TermsForm = {
   interestRate: Schema.optionalKey(Schema.String),
+  repaidInInstalments: Schema.optionalKey(Schema.String),
+  paidInFull: Schema.optionalKey(Schema.String),
 }
 
 /** The shape a form submits; the Accounts service checks the rules. */

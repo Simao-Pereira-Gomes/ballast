@@ -17,8 +17,8 @@ test("at phone width the tab bar, floating button and sheet are usable", async (
       expect(tabs.getByText(label, { exact: true })).toBeVisible(),
     ),
   )
-  // Accounts, Reports and the Review Queue are built; the rest are greyed.
-  await expect(tabs.getByRole("link")).toHaveCount(3)
+  // Only the Forecast is still to be built, so it alone is greyed.
+  await expect(tabs.getByRole("link")).toHaveCount(4)
 
   const openButton = page.getByRole("button", { name: "Open Account" })
   await openButton.click()

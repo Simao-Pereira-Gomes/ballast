@@ -8,7 +8,7 @@ export interface Section {
   readonly label: () => string
   readonly shortLabel: () => string
   readonly icon: LucideIcon
-  readonly to?: "/" | "/reports" | "/review"
+  readonly to?: "/" | "/reports" | "/review" | "/allocation"
 }
 
 export type SectionKey = "accounts" | "reports" | "review" | "forecast" | "allocation"
@@ -46,6 +46,7 @@ export const sections: readonly Section[] = [
     label: m.section_allocation,
     shortLabel: m.section_allocation_short,
     icon: PieChart,
+    to: "/allocation",
   },
 ]
 

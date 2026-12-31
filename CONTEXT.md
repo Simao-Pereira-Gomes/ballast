@@ -122,7 +122,7 @@ _Avoid_: Merge, reconcile, duplicate
 _pt-PT_: **Correspondência** · _Evitar_: Duplicado
 
 **Rule Set**:
-A named, versioned collection of parameters encoding mainstream financial guidance (e.g. how many months of Essential Expenses to hold in reserve). Each Owner is advised under exactly one Rule Set; the default reflects Portuguese/EU guidance.
+A versioned collection of parameters encoding mainstream financial guidance (e.g. how many months of Essential Expenses to hold in reserve). Each Owner is advised under exactly one Rule Set; the default reflects Portuguese/EU guidance.
 _Avoid_: Policy, strategy, market rules, config
 _pt-PT_: **Conjunto de regras** · _Evitar_: Política, Estratégia
 
@@ -172,7 +172,7 @@ _Avoid_: Exposure cap, diversification rule
 _pt-PT_: **Limite de concentração** · _Evitar_: Limite de exposição
 
 **Liability**:
-An Account representing money the Owner owes (credit card carrying a balance, personal loan, car loan, mortgage), with an interest rate.
+An Account representing money the Owner owes (credit card carrying a balance, personal loan, car loan, mortgage), with an interest rate. One repaid in instalments (a loan, never a card) has the payments into it counted as Essential Expenses, although they are Transfers. A card paid in full every month is never High-Interest Debt.
 _Avoid_: Debt account, loan (as a generic term)
 _pt-PT_: **Dívida** · _Evitar_: Passivo, Crédito
 
@@ -222,7 +222,7 @@ _Avoid_: Portfolio mix, asset split
 _pt-PT_: **Alocação-alvo** · _Evitar_: Mix da carteira
 
 **Financial Profile**:
-The Owner's circumstances that affect risk and advice: age, employment type, number of dependents, number of household incomes, and any manual adjustment. Updated when life changes.
+The Owner's circumstances that affect risk and advice: birth date (which gives their age), employment type, number of dependents, number of people in the household with an income (the Owner included), and a manual adjustment in months to the Reserve Target. Updated when life changes.
 _Avoid_: Settings, preferences, risk profile
 _pt-PT_: **Perfil financeiro** · _Evitar_: Definições, Perfil de risco
 
@@ -232,7 +232,7 @@ _Avoid_: Emergency fund goal, safety net, buffer
 _pt-PT_: **Objetivo de reserva** · _Evitar_: Meta do fundo de emergência
 
 **Essential Baseline**:
-The monthly Essential Expense figure the Reserve Target is built on: the higher of the trailing 12-month actual average and the next 12-month Forecast average. Until three months of history exist, it is a manual estimate from the Financial Profile and any advice based on it is provisional.
+The monthly Essential Expense figure the Reserve Target is built on: the higher of the trailing 12-month actual average and the next 12-month Forecast average. Until three complete calendar months of history exist, it is a manual estimate the Owner gives with their Financial Profile, alongside an estimate of all Expenses for the Operating Cash target, and any advice based on it is provisional.
 _Avoid_: Monthly essentials, cost of living, burn rate
 _pt-PT_: **Despesa essencial mensal** · _Evitar_: Custo de vida
 

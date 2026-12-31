@@ -8,6 +8,13 @@ export const Route = createFileRoute("/investments")({
 })
 
 function InvestmentsRoute() {
-  const { accounts, overall, concentrated } = Route.useLoaderData()
-  return <InvestmentsPage accounts={accounts} overall={overall} concentrated={concentrated} />
+  const { accounts, overall, concentrationLimit, concentrated } = Route.useLoaderData()
+  return (
+    <InvestmentsPage
+      accounts={accounts}
+      overall={overall}
+      concentrationLimit={concentrationLimit}
+      concentrated={concentrated}
+    />
+  )
 }

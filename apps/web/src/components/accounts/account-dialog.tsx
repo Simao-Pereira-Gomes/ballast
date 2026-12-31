@@ -28,6 +28,8 @@ export interface AccountFormDetails {
   readonly role: string
   readonly currency: string
   readonly interestRate: string
+  readonly repaidInInstalments: string
+  readonly paidInFull: string
 }
 
 export type AccountOutcome =
@@ -97,6 +99,33 @@ const textField = (fields: FormData, name: string): string => {
 
 const fieldClassName = "h-12 rounded-2xl bg-secondary px-4 text-base md:text-base dark:bg-secondary"
 
+/** A yes-or-no Role term, with what ticking it does. */
+function TermCheckbox({
+  name,
+  label,
+  hint,
+  defaultChecked,
+}: Readonly<{ name: string; label: string; hint: string; defaultChecked: boolean }>) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl bg-secondary p-4">
+      <input
+        id={`account-${name}`}
+        type="checkbox"
+        name={name}
+        defaultChecked={defaultChecked}
+        aria-describedby={`account-${name}-hint`}
+        className="mt-0.5 size-5 shrink-0 accent-primary"
+      />
+      <div className="space-y-1">
+        <Label htmlFor={`account-${name}`}>{label}</Label>
+        <p id={`account-${name}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /** Mounted only while the dialog is open, so each opening starts from its Account. */
 function AccountForm({
   mode,
@@ -142,6 +171,8 @@ function AccountForm({
         role: textField(fields, "role"),
         currency: textField(fields, "currency"),
         interestRate: textField(fields, "interestRate"),
+        repaidInInstalments: textField(fields, "repaidInInstalments"),
+        paidInFull: textField(fields, "paidInFull"),
       })
       if (outcome.ok) {
         onDone()
@@ -261,6 +292,23 @@ function AccountForm({
           </p>
           {problemText("interestRate")}
         </div>
+      )}
+
+      {role === "liability" && (
+        <>
+          <TermCheckbox
+            name="repaidInInstalments"
+            label={m.repaid_in_instalments()}
+            hint={m.repaid_in_instalments_hint()}
+            defaultChecked={existing?.repaidInInstalments ?? false}
+          />
+          <TermCheckbox
+            name="paidInFull"
+            label={m.paid_in_full()}
+            hint={m.paid_in_full_hint()}
+            defaultChecked={existing?.paidInFull ?? false}
+          />
+        </>
       )}
 
       {role === "investment" && (

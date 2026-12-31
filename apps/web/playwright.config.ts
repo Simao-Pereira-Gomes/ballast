@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 
 export const smokePort = 3200
+/** A second app on its own empty database, for the story that needs exact totals. */
+export const allocationPort = 3201
 
 export default defineConfig({
   testDir: "e2e",
@@ -13,9 +15,14 @@ export default defineConfig({
     { name: "smoke", testMatch: "smoke.spec.ts", use: { ...devices["Desktop Chrome"] } },
     {
       name: "chromium",
-      testIgnore: "smoke.spec.ts",
+      testIgnore: ["smoke.spec.ts", "allocation.spec.ts"],
       dependencies: ["smoke"],
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "allocation",
+      testMatch: "allocation.spec.ts",
+      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${allocationPort}` },
     },
   ],
 })
